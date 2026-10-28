@@ -20,6 +20,7 @@ module ModEM_HDF5
 
     interface ModEM_HDF5_read_dataset
         module procedure ModEM_HDF5_read_dataset_string
+        module procedure ModEM_HDF5_read_dataset_int
         module procedure ModEM_HDF5_read_dataset_int_1D
         module procedure ModEM_HDF5_read_dataset_real_double_1D
         module procedure ModEM_HDF5_read_dataset_real_double_2D
@@ -198,7 +199,6 @@ subroutine ModEM_HDF5_open_file(fname, mode, file_id, hdferr)
     integer :: hdferr_lcl
 
     raise_error = present(hdferr)
-    write(0,*) "I am inside open!"
 
     ! call create
     call h5fopen_f(trim(fname), mode, file_id, hdferr_lcl)
@@ -212,9 +212,6 @@ subroutine ModEM_HDF5_open_file(fname, mode, file_id, hdferr)
             call ModEM_abort()
         end if
     end if
-
-    write(0,*) "done with open.."
-
 
 end subroutine ModEM_HDF5_open_file
 
@@ -440,20 +437,26 @@ subroutine ModEM_HDF5_get_dataspace_size(dspace_id, npoints, hdferr)
 
 end subroutine ModEM_HDF5_get_dataspace_size
 
-subroutine ModEM_HDF5_get_dataspace_dims(dspace_id, dims, maxdims, rank, hdferr)
+subroutine ModEM_HDF5_get_dataspace_dims(dspace_id, dims, maxdims, hdferr)
 
     implicit none
 
     integer (kind=HID_T), intent(in) :: dspace_id
-    integer(HSIZE_T), allocatable, intent(out) :: dims(:)
-    integer(HSIZE_T), allocatable, intent(out) :: maxdims(:)
-    integer, intent(out) :: rank
+    integer(HSIZE_T), pointer, intent(out) :: dims(:)
+    integer(HSIZE_T), pointer, intent(out), optional :: maxdims(:)
     integer, optional, intent(out) ::	hdferr 
     
     logical :: raise_error
     integer :: hdferr_lcl
+    integer (HSIZE_T), pointer :: maxdims_lcl(:)
+    integer :: rank
+
 
     raise_error = present(hdferr)
+
+    if (present(maxdims)) then
+        maxdims_lcl => maxdims
+    end if
 
     ! Discover dataspace rank first
     call h5sget_simple_extent_ndims_f(dspace_id, rank, hdferr_lcl)
@@ -1537,6 +1540,7 @@ subroutine ModEM_HDF5_write_dataset_complex_real(real_dset_id, imag_dset_id, buf
     count = [1_HSIZE_T, size(buf, 1, kind=HSIZE_T), size(buf, 2, kind=HSIZE_T), size(buf, 3, kind=HSIZE_T)]
     buf_ptr = c_loc(buf(1, 1, 1))
 
+
     call h5sselect_hyperslab_f(memspace_id, H5S_SELECT_SET_F, start, count, hdferr_lcl)
     call h5dwrite_f(real_dset_id, H5T_NATIVE_DOUBLE, buf_ptr, hdferr_lcl, memspace_id, fspace_id)
 
@@ -1641,12 +1645,11 @@ subroutine ModEM_HDF5_read_dataset_real_double_1D(dset_id, type, buf, hdferr)
 
 end subroutine ModEM_HDF5_read_dataset_real_double_1D
 
-subroutine ModEM_HDF5_read_dataset_int(dset_id, type, buf, hdferr)
+subroutine ModEM_HDF5_read_dataset_int(dset_id, buf, hdferr)
 
     implicit none
 
     integer (kind=HID_T), intent(in) :: dset_id
-    integer (kind=HID_T), intent(in) :: type
     integer, target :: buf
     integer, optional, intent(out) :: hdferr
 
@@ -1658,7 +1661,7 @@ subroutine ModEM_HDF5_read_dataset_int(dset_id, type, buf, hdferr)
     raise_error = present(hdferr)
 
     buf_ptr = c_loc(buf)
-    call ModEM_HDF5_read_dataset_cptr(dset_id, type, buf_ptr, hdferr_lcl)
+    call ModEM_HDF5_read_dataset_cptr(dset_id, H5T_NATIVE_INTEGER, buf_ptr, hdferr_lcl)
     if (hdferr_lcl /= 0) then
         if (raise_error) then
             hdferr = hdferr_lcl
@@ -1765,7 +1768,7 @@ subroutine ModEM_HDF5_read_dataset_real_double_3D(dset_id, type, buf, hdferr)
 
 end subroutine ModEM_HDF5_read_dataset_real_double_3D
 
-subroutine ModEM_HDF5_read_dataset_complex_real(real_dset_id, imag_dset_id, buf, memspace_id, fspace_id, hdferr)
+subroutine ModEM_HDF5_read_dataset_complex_real(real_dset_id, imag_dset_id, buf, mem_space_id, fspace_id, hdferr)
 
     use iso_c_binding, only : c_loc, c_ptr
 
@@ -1774,7 +1777,7 @@ subroutine ModEM_HDF5_read_dataset_complex_real(real_dset_id, imag_dset_id, buf,
     integer (kind=HID_T), intent(in) :: real_dset_id
     integer (kind=HID_T), intent(in) :: imag_dset_id
     complex (kind=prec), pointer, dimension(:,:,:), intent(in) :: buf
-    integer (kind=HID_T), intent(in) :: memspace_id
+    integer (kind=HID_T), intent(in) :: mem_space_id
     integer (kind=HID_T), intent(in) :: fspace_id
     integer, optional, intent(out) :: hdferr
 
@@ -1789,18 +1792,14 @@ subroutine ModEM_HDF5_read_dataset_complex_real(real_dset_id, imag_dset_id, buf,
     count = [1_HSIZE_T, size(buf, 1, kind=HSIZE_T), size(buf, 2, kind=HSIZE_T), size(buf, 3, kind=HSIZE_T)]
     buf_ptr = c_loc(buf(1, 1, 1))
 
-    call h5sselect_hyperslab_f(memspace_id, H5S_SELECT_SET_F, start, count, hdferr_lcl)
-    call h5dread_f(real_dset_id, H5T_NATIVE_DOUBLE, buf_ptr, hdferr_lcl, memspace_id, fspace_id)
+    call h5sselect_hyperslab_f(mem_space_id, H5S_SELECT_SET_F, start, count, hdferr_lcl)
+    call h5dread_f(real_dset_id, H5T_NATIVE_DOUBLE, buf_ptr, hdferr_lcl, mem_space_id, fspace_id)
 
     start = [1_HSIZE_T, 0_HSIZE_T, 0_HSIZE_T, 0_HSIZE_T]
-
-    call h5sselect_hyperslab_f(memspace_id, H5S_SELECT_SET_F, start, count, hdferr_lcl)
-    call h5dread_f(imag_dset_id, H5T_NATIVE_DOUBLE, buf_ptr, hdferr_lcl, memspace_id, fspace_id)
+    call h5sselect_hyperslab_f(mem_space_id, H5S_SELECT_SET_F, start, count, hdferr_lcl)
+    call h5dread_f(imag_dset_id, H5T_NATIVE_DOUBLE, buf_ptr, hdferr_lcl, mem_space_id, fspace_id)
 
 end subroutine ModEM_HDF5_read_dataset_complex_real
-
-!subroutine ModEM_HDF5_write_dataset_complex_real(real_dset_id, imag_dset_id, buf, memspace_id, fspace_id, hdferr)
-
 
 subroutine ModEM_HDF5_add_attr_string(loc_id, attr_name, attr_value, hdferr)
 

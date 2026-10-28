@@ -178,8 +178,14 @@ Contains
     ctrl%model_input_format = 'WS'
     ctrl%model_output_format = 'WS'
 #endif
+
+#ifdef HDF5
+    ctrl%efield_input_format = 'HDF5'
+    ctrl%efield_output_format = 'HDF5'
+#else
     ctrl%efield_input_format = 'ASCII'
     ctrl%efield_output_format = 'ASCII'
+#endif
     ctrl%jacobian_output_format = 'ASCII'
   	ctrl%search = 'NLCG'
   	ctrl%option = 'J'
@@ -1314,9 +1320,9 @@ Contains
       write(nl_fid, *) "    data_output_format = 'ASCII'"
       write(nl_fid, *) "    model_input_format = 'WS'"
       write(nl_fid, *) "    model_output_format = 'WS'"
-      write(nl_fid, *) "    efield_input_format = 'binary' ! Not yet implemented"
-      write(nl_fid, *) "    efield_output_format = 'binary' ! Not yet implemented"
-      write(nl_fid, *) "    jacobian_output_format = 'binary' ! Not yet implemented"
+      write(nl_fid, *) "    efield_input_format = 'binary'"
+      write(nl_fid, *) "    efield_output_format = 'binary'"
+      write(nl_fid, *) "    jacobian_output_format = 'binary'"
       write(nl_fid, *) "/"
 
   end subroutine gen_nml_section_io

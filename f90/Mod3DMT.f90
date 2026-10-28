@@ -15,6 +15,7 @@ program Mod3DMT
      use LBFGS
      use utilities
      use ModelSpace
+     use SolnSpace
      !use mtinvsetup
 
 #ifdef MPI
@@ -32,6 +33,7 @@ program Mod3DMT
      ! Output variable
      character(80)          :: header
      integer                :: ios
+     integer :: iTx, iPol
 
 #ifdef MPI
       call  constructor_MPI
@@ -75,7 +77,7 @@ program Mod3DMT
     call EsMgr_init(grid, context=modem_ctx, &
                           save_in_file=cUserDef % storeSolnsInFile, &
                           prefix=cUserDef % prefix, &
-                          ftype=FTYPE_BINARY)
+                          ftype=cUserDef % efield_output_format)
 
     ! Check if a large grid file with E field is defined:
     ! NOTE: right now both grids share the same transmitters.
@@ -84,7 +86,19 @@ program Mod3DMT
       if (taskid==0) then
             !call read_Efield_from_file(solverParams)
             nestedEM_initialized = .false.
-            call read_solnVectorMTX(Larg_Grid,eAll_larg,solverParams%E0fileName)
+            if (cuserDef % efield_input_format == 'binary') then
+                call read_solnVectorMTX(Larg_Grid,eAll_larg,solverParams%E0fileName)
+            else if (cUserDef % efield_input_format == 'HDF5') then
+                call compiled_with_HDF5_check()
+#ifdef HDF5
+                call read_solnVectorMTX_hdf5(Larg_Grid, eAll_larg, solverParams % E0fileName)
+#endif
+            else 
+                write(0,*) 'Error: Unkown format passed in for nested BC file: ', trim(cuserDef%efield_input_format)
+                write(0,*) 'Error: '
+                call ModEM_abort()
+            end if
+        
             call interpolate_BC_from_E_soln(eAll_larg,Larg_Grid,grid,nTx_nPol)
             call Master_job_Distribute_nTx_nPol(nTx_nPol)
             nestedEM_initialized = .true.
@@ -113,7 +127,14 @@ program Mod3DMT
     ! still want to store in BC_from_file to enable MPI communication [AK]
     if (BC_FROM_E0_FILE) then
         if (taskid==0) then
-            call read_solnVectorMTX(grid,eAll,cUserDef%rFile_EMsoln)
+            if (cuserDef % efield_input_format == 'binary') then
+                call read_solnVectorMTX(grid,eAll,cUserDef%rFile_EMsoln)
+            else if (cuserDef % efield_input_format == 'HDF5') then
+                call compiled_with_HDF5_check()
+#ifdef HDF5
+                call read_solnVectorMTX_hdf5(grid,eAll,cUserDef%rFile_EMsoln)
+#endif
+            end if
             call getBC_solnVectorMTX(eAll,bAll)
             call pack_BC_from_file(grid,bAll,nTx_nPol)
             call Master_job_Distribute_nTx_nPol(nTx_nPol)
@@ -146,7 +167,6 @@ program Mod3DMT
     if (PRIMARY_E_FROM_FILE) then
         if (taskid==0) then
             call read_solnVectorMTX(grid,eAllPrimary,cUserDef%rFile_EMsoln)
-            write(0,*) 'Read the primary electric field solutions for',eAllPrimary%nTx,' periods'
             call read_modelParam(grid,airLayers,sigmaPrimary,cUserDef%rFile_Model1D)
        else
             ! need to logic to fetch the interior source from the master node
@@ -323,6 +343,7 @@ program Mod3DMT
         ! note also that BC_FROM_E0_FILE is already activated and bAll computed;
         ! as written, dataFunc will not work with MPI since eAll has not been
         ! transferred to the workers; only bAll
+        write(0,*) 'WE ARE DOING DATA FROM E!'
         call dataOnly(sigma0,allData,eAll)
         call write_dataVectorMTX(allData,cUserDef%wFile_Data)
 
@@ -341,7 +362,6 @@ program Mod3DMT
 
         write(0,*) '  Compute f(m0)'
         call func(cUserDef%lambda,allData,sigma0,sigma1,f1,mNorm,predData,eAll,rms)
-        !call printf('f(m0)',lambda,alpha,f1,mNorm,rms)
         write(0,'(a10)',advance='no') 'f(m0)'//':'
         write(0,'(a3,es13.6,a4,es13.6,a5,f11.6)') ' f=',f1,' m2=',mNorm,' rms=',rms
 
@@ -452,7 +472,19 @@ program Mod3DMT
      if (write_EMsoln) then
          ! write out EM solutions
          write(*,*) 'Saving the EM solution...'
-         call write_solnVectorMTX(eAll,cUserDef%wFile_EMsoln)
+         if (trim(cUserDef % efield_output_format) == 'binary') then
+            call write_solnVectorMTX(eAll, cUserDef%wFile_EMsoln)
+
+#ifdef HDF5
+         elseif (trim(cUserDef % efield_output_format) == 'HDF5') then
+             call write_solnVectorMTX_HDF5(eAll, cUserDef%wFile_EMsoln)
+#endif
+         else
+             write(0,*) 'ERROR: Unkown file type for electriec field specified in `efield_output_format`: '
+             write(0,*) "ERROR: '", trim(cUserDef % efield_output_format), "', options are: (HDF5, binary)."
+             call errStop('Unkown file type for electreicc fields specified in efield_output_format')
+
+         end if
      end if
 
      if (write_EMrhs) then
