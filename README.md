@@ -376,7 +376,7 @@ Full write-up with derivations: **[`docs/source_normalization.md`](docs/source_n
   G = -H_θ(surface)·(d_air + C)  ≈  (3/2)·√(3/(4π))·d_air  ≈  0.733·d_air ,
   ```
 
-  where `(3/2) = (2 − Q₁)` with `Q₁→1/2` the l=1 deep-induction Q-response, `√(3/4π)` the
+  where `(3/2) = (1 + Q₁)` with `Q₁→1/2` the l=1 deep-induction Q-response, `√(3/4π)` the
   fully-normalized `Y_1^0` amplitude, and `C` the earth's C-response (the small period-dependent
   residual). Verified against global1d's own surface `H_θ` (≈0.72, nearly period-independent).
 
@@ -407,3 +407,28 @@ nonzero value — the solver is exact at `tau=0`. The dimensionless control para
 `Q=ωμ₀τr0`; the error/phase perturbation scales linearly with `Q` up to `Q~40`, beyond which the
 response saturates rather than diverging. `FWD1D.f90`'s current default `tau=1e-4` is negligible
 at every production period tested and could be replaced by `0`.
+
+## Q- and C-responses (`OUTPUT_QRESPONSE`)
+
+By default `FWD1D` also writes `<fields_output_file>.<solver>.qresp`, which holds the standard
+geomagnetic **Q-response** (`Q_l = ι_l/ε_l`, the internal over the external part of the magnetic
+scalar potential; Schmucker, Olsen, Kuvshinov) and the **C-response**
+`C_l = a(l−(l+1)Q_l)/(l(l+1)(1+Q_l))`, in km, for every period and every degree `l=1..lmax` of the
+source. Both depend only on the layered model, so they are written once per period. They come
+straight from the radial solution (`qResponse1d` in `field1d.f90`, `qResponse1d_s2` in
+`field1d_s2.f90`). For the toroidal potential `T_l` of this code,
+
+```
+Q_l = (l/(l+1)) (s − (l+1)) / (s + l),   s = a T_l'(a)/T_l(a);      C_l = T_l(a)/T_l'(a)
+```
+
+**Time convention:** the `.qresp` values are always in the native `e^{−iωt}` convention, whatever
+`OUTPUT_CONVENTION` is set to. They are therefore the **complex conjugates** of the classical
+`e^{+iωt}` values: here `Im C > 0` and `Im Q < 0`, while the classical `C = h − ip` has `Im C < 0`.
+For a uniform half-space, `C = 1/√(−iωμ₀σ) = (1+i)/√(2ωμ₀σ)` natively. On the surface,
+`E_φ/H_θ = −iωμ₀C`. `ρ_a = ωμ₀|C|²` and `φ = 90° − arg C_native` do not depend on the convention.
+
+Plot with `python tools/plot_qresp.py <file>.qresp` (or `--run` to generate a log-spaced source and
+run `FWD1D` first). The implementation is tested in `testing/test_qresponse.f90` against the
+uniform-sphere closed form, S1 against S2, and the flat half-space limit. Derivation:
+`docs/source_normalization.md` §4.4.

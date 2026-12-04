@@ -147,8 +147,12 @@ c = \frac{E_{\text{global1d}}}{E_{\text{ModEM}}}
   = -iωμ_0\,H_θ\,(d_{air} + C),
 $$
 
-where `C \equiv Z_e/(iωμ_0)` is the **C-response** (a complex length, the induction depth,
-`≈ 4, 28, 132 km` at `T = 10, 100, 1000 s` here). Hence
+where `C \equiv -Z_e/(iωμ_0)` is the **C-response** (a complex length, the induction depth,
+`|C| ≈ 4, 28, 131 km` at `T = 10, 100, 1000 s` here). In global1d's native `e^{-iωt}` convention,
+with `θ̂` southward and `φ̂` eastward, `E_φ/H_θ = -iωμ_0 C`, and `C = T_1(r_0)/T_1'(r_0)` exactly
+(§4.4). This `C` is the complex conjugate of the classical `e^{+iωt}` value `C = h - ip`:
+here `Re C > 0` and `Im C > 0`. *(Corrected 2026-11: an earlier version wrote `C ≡ Z_e/(iωμ_0)`,
+which has the wrong sign; it is inconsistent with the last equality above.)* Hence
 
 $$
 \boxed{\;G = -H_θ(\text{surface})\,(d_{air} + C) \;\approx\; -H_θ\,d_{air}\;}
@@ -160,17 +164,28 @@ with period as the induction reaches deeper).
 
 ### 4.3 The geometric value of `H_θ(surface)`
 
-From `T_1(r) = r^2 + β/r` (unit external coefficient) at the surface `r_0`,
-`T_1'(r_0) = 2r_0 - β/r_0^2`, so
+The fields that FWD1D writes are in the `RADIAL_SURFACE` normalization (`output_convention.f90`,
+`radial_amplitude`). In that normalization `coeff=1` sets the external toroidal potential to
+`T_l^{ext}(r) = \frac{r_0^2}{l(l+1)}(r/r_0)^{l+1}`, which gives a unit external radial field at the
+surface. Above the surface,
 
 $$
-H_θ(\text{surface}) = \frac{1}{r_0}T_1'(r_0)\,Y_t = -\Big(2 - \tfrac{β}{r_0^3}\Big)\sqrt{\tfrac{3}{4\pi}}\sinθ
-= -(2 - Q_1)\sqrt{\tfrac{3}{4\pi}}\sinθ,
+T_l(r) = \frac{r_0^2}{l(l+1)}\Big[(r/r_0)^{l+1} + \hat β_l\,(r/r_0)^{-l}\Big],
 $$
 
-where `Q_1 = β/r_0^{3}` is the l=1 **Q-response** (induced/external ratio). Its limits are `Q_1=0`
-(insulator: `H_θ = -2\sqrt{3/4\pi}\sinθ`, purely the external uniform field) and `Q_1 = l/(l+1) = 1/2`
-(perfect conductor). At MT/geomagnetic periods the mantle is a good conductor, `Q_1 \to 1/2`, giving
+where `\hat β_l` is the ratio of the internal to the external toroidal coefficient at `r_0`. Using
+`H_θ = (1/r)T_l'Y_t` from §1, the surface value is
+
+$$
+H_θ(r_0) = \frac{(l+1) - l\hat β_l}{l(l+1)}\,Y_t = \frac{1 + Q_l}{l}\,Y_t ,
+\qquad\text{so for } l=1:\quad
+H_θ(\text{surface}) = -(1 + Q_1)\sqrt{\tfrac{3}{4\pi}}\sinθ ,
+$$
+
+where `Q_l = -\frac{l}{l+1}\hat β_l` is the standard geomagnetic **Q-response** (§4.4). Its limits are
+`Q_1 = 0` for an insulator, giving `H_θ = -\sqrt{3/4\pi}\sinθ` (the external uniform field alone), and
+`Q_1 = l/(l+1) = 1/2` for a perfect conductor, where the induced field enhances the horizontal field
+by `3/2`. At MT/geomagnetic periods the mantle is a good conductor and `Q_1 \to 1/2`, giving
 
 $$
 H_θ(\text{surface}) \to -\tfrac{3}{2}\sqrt{\tfrac{3}{4\pi}}\sinθ ,
@@ -182,13 +197,57 @@ $$
 \boxed{\;G = \tfrac{3}{2}\sqrt{\dfrac{3}{4\pi}}\;d_{air} \;\approx\; 0.733\,d_{air}\;}
 $$
 
-The factor `3/2 = (2 - Q_1)` combines the uniform-external (2) and induced (`−Q_1`) parts; `√(3/4π)`
-is the fully-normalized `Y_1^0` amplitude; `d_air` is the air-layer thickness (`grid%r(1)·1000 − r_0`
-in metres, `≈ 1.000×10^6 m`).
+The factor `3/2 = (1 + Q_1)` combines the external (1) and induced (`Q_1`) parts; `√(3/4π)` is the
+fully-normalized `Y_1^0` amplitude; `d_air` is the air-layer thickness (`grid%r(1)·1000 − r_0`
+in metres, `≈ 1.000×10^6 m`). For `layered.prm`, the computed `|1+Q_1|` is
+`1.4996, 1.4975, 1.4807` at `T = 10, 100, 1000 s`.
 
-### 4.4 Numerical verification
+*(Corrected 2026-11. An earlier version wrote `H_θ = -(2-Q_1)\sqrt{3/4\pi}\sinθ` with `Q_1 = β/r_0^3`.
+That version took the external amplitude from the dimensional `α=1` normalization (external
+`H_θ = -2\sqrt{3/4\pi}\sinθ`), while the measured fields are in `RADIAL_SURFACE`, which is half that
+for `l=1`. It also left out the `-l/(l+1)` factor between the toroidal ratio `β` and `Q`. The two
+errors cancel only at `Q_1 = 1/2`, so `G` and the `EGBERTKELBERT2012_MODEM` preset are unaffected.
+The corrected formula is verified against FWD1D's own surface `H_θ` to `~10^{-3}` for
+`T = 1 s` to `10^4 s`.)*
 
-Measured `|H_θ|`, `|G|` (global1d, `coeff=1`, surface):
+### 4.4 The Q- and C-responses
+
+Above the conductor `H = -∇V` with
+`V = a Σ_l [ε_l (r/a)^l + ι_l (a/r)^{l+1}] Y_l^m`, and the standard Q-response (Schmucker, Olsen,
+Kuvshinov) is `Q_l = ι_l/ε_l`, the internal over the external part of the potential. It depends only
+on `l` and the period, not on `m` or on the source. Matching `H_r = l(l+1)T_l/r^2` to `-∂V/∂r` term by
+term gives
+
+$$
+Q_l = -\frac{l}{l+1}\,\hat β_l = \frac{l}{l+1}\,\frac{s-(l+1)}{s+l},
+\qquad s = \frac{a\,T_l'(a)}{T_l(a)} .
+$$
+
+The standard C-response, `C_l = a\,\frac{l-(l+1)Q_l}{l(l+1)(1+Q_l)}`, then reduces exactly to
+
+$$
+C_l = \frac{a}{s} = \frac{T_l(a)}{T_l'(a)} ,
+$$
+
+so `C_l` is the toroidal potential divided by its radial derivative at the surface. For `l=1`, with
+§1's field formulas, `E_φ/H_θ = -iωμ_0\,T_1/T_1' = -iωμ_0 C_1`, which is the relation used in §4.2.
+
+**Time convention.** global1d is natively `e^{-iωt}`, so its `Q_l` and `C_l` are the complex
+conjugates of the classical `e^{+iωt}` values. For a uniform half-space
+`C = 1/\sqrt{-iωμ_0σ} = (1+i)/\sqrt{2ωμ_0σ}` natively, against the classical
+`C = 1/\sqrt{iωμ_0σ} = (1-i)/\sqrt{2ωμ_0σ}` (`= h - ip`). So natively `Im C > 0` and `Im Q < 0`.
+Nothing is wrong with the physics; only the sign of `i` differs. The convention-independent
+quantities are `ρ_a = ωμ_0|C|^2` and `φ = 90° + \arg C_{classical} = 90° - \arg C_{native}`.
+
+FWD1D writes `Q_l` and `C_l` for every period and degree to `<output>.<solver>.qresp` (flag
+`OUTPUT_QRESPONSE`, on by default), always in the native convention; `tools/plot_qresp.py` plots
+them. The implementation is `qResponse1d` (S1) and `qResponse1d_s2` (S2), tested in
+`testing/test_qresponse.f90` against the uniform-sphere closed form
+`Q_l = -\frac{l}{l+1}\,j_{l+1}(ka)/j_{l-1}(ka)` with `k = \sqrt{iωμ_0σ}`.
+
+### 4.5 Numerical verification
+
+Measured `|H_θ|`, `|G|` (global1d, `coeff=1`, surface, at the comparison point):
 
 | `T` (s) | `|H_θ|` | `|G|/d_air` (measured) | `arg G` |
 |---|---|---|---|

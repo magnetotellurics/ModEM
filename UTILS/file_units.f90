@@ -58,6 +58,7 @@ module file_units
   integer, parameter							:: ioBound=29
   integer, parameter							:: ioRad=15
   integer, parameter							:: ioResp=25
+  integer, parameter							:: ioQRESP=26  ! FWD1D Q/C-response output (.qresp)
   integer, parameter                            :: ioC=23, ioD=24
   integer, parameter                            :: ioAvgC=33, ioAvgD=34
 

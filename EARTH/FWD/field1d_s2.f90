@@ -102,7 +102,7 @@ module field1d_s2
 
     private
 
-    public :: sourcePotential_s2, sourceField1d_s2, surfaceField1d_s2
+    public :: sourcePotential_s2, sourceField1d_s2, surfaceField1d_s2, qResponse1d_s2
 
 contains
 
@@ -270,7 +270,7 @@ contains
     ! alpha_l^T = 1 (per unit external multipole amplitude)
     !===========================================================================
 
-    subroutine sourcePotential_s2(earth, lmax, period, Rr, Rs, Tnr, Tnsp, Tnrp, Tns)
+    subroutine sourcePotential_s2(earth, lmax, period, Rr, Rs, Tnr, Tnsp, Tnrp, Tns, Qn, Cn)
 
         type(conf1d_t), intent(in)          :: earth
         integer, intent(in)                 :: lmax
@@ -278,6 +278,8 @@ contains
         real(8), dimension(:), intent(in)   :: Rr, Rs
         complex(8), dimension(:,:), intent(inout)           :: Tnr, Tnsp
         complex(8), dimension(:,:), intent(inout), optional :: Tnrp, Tns
+        ! Optional Q- and C-responses (see qResponse1d_s2). Cn in metres.
+        complex(8), dimension(:), intent(out), optional     :: Qn, Cn
         ! local
         complex(8), dimension(:), allocatable :: kl
         real(8), dimension(:), allocatable    :: rl
@@ -473,6 +475,19 @@ contains
             end if
         end do
 
+        ! Q- and C-responses from the internal/external split itself (an
+        ! algebraically independent route from field1d.f90's, which uses the
+        ! logarithmic derivative): with T_l = x^(l+1) + beta*x^(-l), x=r/r1,
+        !   Q_l = -(l/(l+1)) * beta          (H_r = l(l+1)T/r^2 matched to -dV/dr)
+        !   C_l = T/T' at r1 = r1 (1+beta) / ((l+1) - l*beta)
+        if (present(Qn) .or. present(Cn)) then
+            do l = 1,lmax
+                if (present(Qn)) Qn(l) = -(dble(l)/dble(l+1)) * beta_norm(l)
+                if (present(Cn)) Cn(l) = rl(1) * (1.0d0 + beta_norm(l)) / &
+                                         (dble(l+1) - dble(l)*beta_norm(l))
+            end do
+        end if
+
         !--------------------------------------------------------------
         ! Air region (eq 18, quasi-static limit), in the DIMENSIONLESS x=r/r1
         ! normalization (coefficient of x^(l+1) = 1, see note above -- NO
@@ -512,6 +527,29 @@ contains
         deallocate(rl, kl, STAT=istat)
 
     end subroutine sourcePotential_s2
+
+    !===========================================================================
+    ! Q- and C-responses, degrees l=1..lmax, one period. Same definitions and
+    ! native e^{-i*omega*t} convention as field1d.f90's qResponse1d (see there
+    ! for the full derivation); computed here from beta_l^T/alpha_l^T.
+    !===========================================================================
+    subroutine qResponse1d_s2(earth, lmax, period, Qn, Cn)
+
+        type(conf1d_t), intent(in)                          :: earth
+        integer, intent(in)                                 :: lmax
+        real(8), intent(in)                                 :: period
+        complex(8), dimension(lmax), intent(out)            :: Qn
+        complex(8), dimension(lmax), intent(out), optional  :: Cn
+        real(8), dimension(1)          :: Rr, Rs
+        complex(8), dimension(1,lmax)  :: Tnr, Tnsp
+        complex(8), dimension(lmax)    :: Ctmp
+
+        Rr(1) = earth%r0 + 2.0d0
+        Rs(1) = earth%r0 + 2.0d0
+        call sourcePotential_s2(earth, lmax, period, Rr, Rs, Tnr, Tnsp, Qn=Qn, Cn=Ctmp)
+        if (present(Cn)) Cn = Ctmp
+
+    end subroutine qResponse1d_s2
 
     !===========================================================================
     ! Angular helper: Y_l^m (or Yt_l^m, Yp_l^m) for negative m, via the

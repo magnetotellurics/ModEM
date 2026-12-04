@@ -586,8 +586,9 @@ contains
         ! thickness (top-of-grid radius minus Earth radius, in metres); the
         ! (3/2)*sqrt(3/(4*pi)) factor is |H_theta(surface)| per unit source for
         ! the l=1 (P10/MT) mode at the equator in the deep-induction limit
-        ! (Q_1 -> 1/2): (2 - Q_1) = 3/2 combines the uniform-external (2) and
-        ! induced (-Q_1) parts, sqrt(3/(4*pi)) is the fully-normalized Y_1^0
+        ! (Q_1 -> 1/2): (1 + Q_1) = 3/2 combines the external (1, in the
+        ! RADIAL_SURFACE normalization) and induced (Q_1, the standard
+        ! geomagnetic Q-response) parts, sqrt(3/(4*pi)) is the fully-normalized Y_1^0
         ! amplitude. This is EXACT for l=1 at the equator in that limit; a
         ! few-% amplitude / <~5deg phase residual remains (the earth's finite-Q
         ! C-response and ModEM's flat-vs-spherical BC), both genuine model

@@ -1,7 +1,7 @@
 program fwd1d
 
-    use field1d, only: conf1d_t, fwd1d_timer, sourceField1d, surfaceField1d
-    use field1d_s2, only: sourceField1d_s2, surfaceField1d_s2
+    use field1d, only: conf1d_t, fwd1d_timer, sourceField1d, surfaceField1d, qResponse1d
+    use field1d_s2, only: sourceField1d_s2, surfaceField1d_s2, qResponse1d_s2
     use output_convention
     use modelspace
     use sg_vector
@@ -188,6 +188,22 @@ program fwd1d
     ! as the volume fields, so it is directly comparable to them and to
     ! ModEM. Purely additive: does not alter the 'MODEM'/'GLOBAL' output.
     logical, parameter                          :: OUTPUT_SURFACE = .true.
+
+    ! Optional Q- and C-RESPONSE output (default .true.). Writes ONE ASCII
+    ! file per run, <fields_output_file>.<solver>.qresp, with the standard
+    ! geomagnetic Q-response Q_l (internal/external ratio of the magnetic
+    ! scalar potential; Schmucker, Olsen, Kuvshinov) and the C-response
+    ! C_l = a(l-(l+1)Q_l)/(l(l+1)(1+Q_l)) (km) for every degree l=1..lmax of
+    ! the source and every period (once per period group -- Q and C depend
+    ! only on the layered model, not on the source coefficients or mode).
+    ! Always written in the solver's NATIVE e^{-i*omega*t} time convention,
+    ! regardless of OUTPUT_CONVENTION: the values are the complex conjugates
+    ! of those in the e^{+i*omega*t} literature (here Im C > 0, Im Q < 0).
+    ! See field1d.f90's qResponse1d. Plot with tools/plot_qresp.py.
+    logical, parameter                          :: OUTPUT_QRESPONSE = .true.
+    complex(8), allocatable, dimension(:)       :: Qresp, Cresp
+    character(240)                              :: qfile
+    integer                                     :: lq
 
     type(conf1d_t)                              :: earth
     type(grid_t)                                :: grid
@@ -473,6 +489,22 @@ program fwd1d
         call write_modem_header(modem_file, grid, n_periods, n_modes)
     end if
 
+    if (OUTPUT_QRESPONSE) then
+        allocate(Qresp(lmax), Cresp(lmax), STAT=istat)
+        qfile = trim(fields_output_file)//'.'//trim(solver_tag)//'.qresp'
+        write(*,*) 'Writing Q- and C-responses to: ',trim(qfile)
+        open(ioQRESP,file=qfile,status='unknown',form='formatted',iostat=ios)
+        write(ioQRESP,'(a)') '# FWD1D Q- and C-responses of the layered model '//trim(layered_model_file)// &
+                             ' SOLVER='//trim(SOLVER)
+        write(ioQRESP,'(a)') '# Q_l = iota_l/eps_l (internal/external magnetic scalar potential); '// &
+                             'C_l = a(l-(l+1)Q_l)/(l(l+1)(1+Q_l))'
+        write(ioQRESP,'(a)') '# time convention: NATIVE e^{-i*omega*t} (conjugate of the e^{+i*omega*t} '// &
+                             'literature values: here Im C > 0, Im Q < 0)'
+        write(ioQRESP,'(a,f12.4,a,es12.4,a)') '# reference radius a [km] = ', (earth%r0+1.0d0)/1.0d3, &
+                             '   surface conductance tau [S] = ', earth%tau, ''
+        write(ioQRESP,'(a)') '# period_s  l  Re(Q)  Im(Q)  Re(C)_km  Im(C)_km'
+    end if
+
     icoeff = 0
 
     do i = 1,nper
@@ -489,6 +521,19 @@ program fwd1d
 
         days = T(i)/(24*3600)
         write(*,*) 'Computing the fields for period ',trim(ich),' mode ',trim(ichmode),': ',days,' days'
+
+        ! Q/C-responses: model property, once per period group (first mode)
+        if (OUTPUT_QRESPONSE .and. imode == 1) then
+            if (SOLVER == 'S1') then
+                call qResponse1d(earth,lmax,T(i),Qresp,Cresp)
+            else
+                call qResponse1d_s2(earth,lmax,T(i),Qresp,Cresp)
+            end if
+            do lq = 1,lmax
+                write(ioQRESP,'(es16.8,i5,4es18.9)') T(i), lq, real(Qresp(lq)), aimag(Qresp(lq)), &
+                    real(Cresp(lq))/1.0d3, aimag(Cresp(lq))/1.0d3
+            end do
+        end if
 
         ! (a) rescale source coeffs into the target harmonic basis BEFORE
         ! solving -- see output_convention.f90's rescale_source_coeffs for
@@ -611,7 +656,7 @@ program fwd1d
                     '.'//primary_grid//'-grid.T'//trim(ich)//'.mode'//trim(ichmode)//'.hfield'
             write(*,*) 'Writing to H file: ',cfile
             open(ioWRITE,file=cfile,status='unknown',form='formatted',iostat=ios)
-            write(period_str,'(f9.3)') T(i)
+            write(period_str,'(f14.3)') T(i)
             hdr = "# FWD1D full EM field solution H output for period "//trim(adjustl(period_str))//" secs, mode "// &
                   trim(ichmode)//". OUTPUT_CONVENTION="//trim(OUTPUT_CONVENTION)//" SOLVER="//trim(SOLVER)// &
                   " time="//trim(target_conv%time_convention)//" norm="//trim(target_conv%harmonic_norm)// &
@@ -625,7 +670,7 @@ program fwd1d
                     '.'//primary_grid//'-grid.T'//trim(ich)//'.mode'//trim(ichmode)//'.efield'
             write(*,*) 'Writing to E file: ',cfile
             open(ioWRITE,file=cfile,status='unknown',form='formatted',iostat=ios)
-            write(period_str,'(f9.3)') T(i)
+            write(period_str,'(f14.3)') T(i)
             hdr = "# FWD1D full EM field solution E output for period "//trim(adjustl(period_str))//" secs, mode "// &
                   trim(ichmode)//". OUTPUT_CONVENTION="//trim(OUTPUT_CONVENTION)//" SOLVER="//trim(SOLVER)// &
                   " time="//trim(target_conv%time_convention)//" norm="//trim(target_conv%harmonic_norm)// &
@@ -652,7 +697,7 @@ program fwd1d
                     '.T'//trim(ich)//'.mode'//trim(ichmode)//'.surface'
             write(*,*) 'Writing surface fields to: ',trim(sfile)
             open(ioWRITE,file=sfile,status='unknown',form='formatted',iostat=ios)
-            write(period_str,'(f9.3)') T(i)
+            write(period_str,'(f14.3)') T(i)
             hdr = "# FWD1D SURFACE fields (r=R_earth, cell centres) for period "//trim(adjustl(period_str))// &
                   " secs, mode "//trim(ichmode)//". OUTPUT_CONVENTION="//trim(OUTPUT_CONVENTION)// &
                   " SOLVER="//trim(SOLVER)//" time="//trim(target_conv%time_convention)
@@ -682,6 +727,10 @@ program fwd1d
 
     if (OUTPUT_FORMAT == 'MODEM' .and. trim(ESOLN_OUTPUT) == 'ALL') then
         close(ioE)
+    end if
+    if (OUTPUT_QRESPONSE) then
+        close(ioQRESP)
+        deallocate(Qresp, Cresp, STAT=istat)
     end if
 
     deallocate(depths,coeff,coeff_real,coeff_imag,logrho,T, STAT=istat)
