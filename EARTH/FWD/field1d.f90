@@ -38,7 +38,7 @@ module field1d
 
   public        :: legendre_deallocate_at_nodes
   public        :: legendre_deallocate_at_edges
-  public        :: sourceField1d, sourcePotential, surfaceField1d
+  public        :: sourceField1d, sourcePotential, surfaceField1d, qResponse1d
   ! Widened for reuse by the independent field1d_s2 module (Sun & Egbert,
   ! 2012, Section 2 solver): these Legendre/VSH routines are pure angular
   ! math, already independently verified against sympy, and are shared
@@ -364,6 +364,24 @@ subroutine rrbessel(lmax,z,Rl)
         write(0,*) 'Error in rrbessel: output array size must be equal to the number of sph. harm. degrees'
     end if
 
+    ! Very large |z| (e.g. the sigma=1e5 core at periods of seconds, |z|~1e6):
+    ! the Lentz continued fraction needs ~4.4*sqrt(|z|) iterations and would hit
+    ! contFrac's 10000-iteration cap near |z|~2e6. There, Im(z)=|z|/sqrt(2) is
+    ! huge, so psi_l = z*j_l = z*(h_l^(1)+h_l^(2))/2 is h_l^(2)-dominated to
+    ! relative accuracy e^{-2 Im z}, and the ratio is that of h^(2), which has
+    ! the closed-form start R_1 = i + 1/z and is stable under upward recursion
+    ! R_l = (2l-1)/z - 1/R_{l-1}. Verified against mpmath to ~1e-15 for
+    ! |z|>=1e5, l<=300 (guard lmax <= |z|/100 keeps us in that regime).
+    if (abs(z) >= 1.0d5 .and. aimag(z) > 40.0d0 .and. dble(lmax) <= abs(z)/100.0d0) then
+        rl1 = dcmplx(0.0d0,1.0d0) + 1.0d0/z
+        Rl(1) = rl1
+        do l=2,lmax
+            rl1 = (2*l-1)/z - 1.0d0/rl1
+            Rl(l) = rl1
+        end do
+        return
+    end if
+
     rl1=1./contFrac(a,lmax,z)
     do l=lmax,1,-1
         Rl(l)=rl1
@@ -475,7 +493,7 @@ subroutine rbslprop(lmax,z0,phn0,phnp0,z,phn,phnp)
 
 end subroutine
 
-subroutine sourcePotential(earth,lmax,period,Rr,Rs,Tnr,Tnsp,Tnrp,Tns)
+subroutine sourcePotential(earth,lmax,period,Rr,Rs,Tnr,Tnsp,Tnrp,Tns,Qn,Cn)
 !in Matlab, optionally shift to mid-faces
 
     type (conf1d_t), intent(in)         :: earth ! configuration structure
@@ -484,6 +502,9 @@ subroutine sourcePotential(earth,lmax,period,Rr,Rs,Tnr,Tnsp,Tnrp,Tns)
     real(8), dimension(:), intent(in)   :: Rr,Rs ! radii for vertical and lateral potentials
     complex(8), dimension(:,:), intent(inout)           :: Tnr,Tnsp  ! potential coefficients
     complex(8), dimension(:,:), intent(inout), optional :: Tnrp,Tns  ! dual-grid potentials
+    ! Optional Q- and C-responses per degree l=1..lmax (see qResponse1d for the
+    ! definitions and conventions). Cn is in metres. Native e^{-i*omega*t}.
+    complex(8), dimension(:), intent(out), optional     :: Qn,Cn
     !
     ! The four potential arrays form a 2x2 table by radial position and quantity:
     !
@@ -670,6 +691,19 @@ subroutine sourcePotential(earth,lmax,period,Rr,Rs,Tnr,Tnsp,Tnrp,Tns)
         rnp0(i) = tnp(i)-cmplx(0.0d0,1.0d0)*omega*mu0*earth%tau
     end do
 
+    ! Q- and C-responses from the air-side logarithmic derivative at the
+    ! surface a=rl(1) (thin sheet already included in rnp0). With rn0=T=1 and
+    ! s = a*T'/T:  Q_l = (l/(l+1)) (s-(l+1))/(s+l),  C_l = T/T' = a/s.
+    ! (Equivalently Q_l = -(l/(l+1)) A2/A1 with A1, A2 airprop's external and
+    ! internal coefficients -- see qResponse1d.)
+    if (present(Qn) .or. present(Cn)) then
+        do i = 1,lmax
+            if (present(Qn)) Qn(i) = (dble(i)/dble(i+1)) * &
+                (rl(1)*rnp0(i) - dble(i+1)*rn0(i)) / (rl(1)*rnp0(i) + dble(i)*rn0(i))
+            if (present(Cn)) Cn(i) = rn0(i)/rnp0(i)
+        end do
+    end if
+
     !account for incidence and reflection at the surface
     !(replaces renormalization against outer boundary):
 
@@ -736,6 +770,52 @@ subroutine sourcePotential(earth,lmax,period,Rr,Rs,Tnr,Tnsp,Tnrp,Tns)
     deallocate(rl,kl,STAT=istat)
 
 end subroutine
+
+! ****************************************************************************
+subroutine qResponse1d(earth,lmax,period,Qn,Cn)
+! Q- and C-responses of the layered sphere for degrees l=1..lmax at one period.
+!
+! DEFINITION (standard geomagnetic Q-response; Schmucker 1985, Olsen 1999,
+! Kuvshinov 2008). Above the conductor the magnetic field is H = -grad V,
+!     V = a * sum_l [ eps_l (r/a)^l + iota_l (a/r)^(l+1) ] Y_l^m ,
+! and Q_l = iota_l / eps_l (internal over external), independent of m and of
+! the source coefficients. In this code H_r = l(l+1) T/r^2 Y and the air-layer
+! toroidal potential is T_l = A1 (r/a)^(l+1) + A2 (r/a)^(-l) (airprop), so
+! matching H_r term by term gives
+!     Q_l = -(l/(l+1)) A2/A1 = (l/(l+1)) (s-(l+1))/(s+l),   s = a T'(a)/T(a).
+! Limits: insulator s=l+1 -> Q_l=0; perfect conductor T(a)=0 -> Q_l=l/(l+1).
+!
+! The C-response follows from the standard relation
+!     C_l = a (l - (l+1) Q_l) / (l (l+1) (1 + Q_l)),
+! which, substituting Q_l(s), collapses exactly to C_l = a/s = T(a)/T'(a):
+! the inductive scale length is the toroidal potential over its radial
+! derivative at the surface. Units: metres.
+!
+! TIME CONVENTION: native e^{-i*omega*t}. Both Q_l and C_l are therefore the
+! complex conjugates of the values tabulated in the e^{+i*omega*t} geomagnetic
+! literature: here Im(C_l) > 0 and Im(Q_l) < 0, whereas the classical
+! C = h - i*p (h,p > 0) has Im(C) < 0. Conjugate to compare.
+!
+! The surface radius a is the solver's own reference surface rl(1)=r0+1 m.
+! The thin sheet earth%tau, if any, is included (Q, C seen from the air side).
+
+    type (conf1d_t), intent(in)                     :: earth
+    integer, intent(in)                             :: lmax
+    real(8), intent(in)                             :: period
+    complex(8), dimension(lmax), intent(out)        :: Qn
+    complex(8), dimension(lmax), intent(out), optional :: Cn
+    ! local: the radial solver needs at least one sample radius; one point in
+    ! the air just above the surface is cheapest and its values are discarded
+    real(8), dimension(1)          :: Rr,Rs
+    complex(8), dimension(1,lmax)  :: Tnr,Tnsp
+    complex(8), dimension(lmax)    :: Ctmp
+
+    Rr(1) = earth%r0 + 2.0d0
+    Rs(1) = earth%r0 + 2.0d0
+    call sourcePotential(earth,lmax,period,Rr,Rs,Tnr,Tnsp,Qn=Qn,Cn=Ctmp)
+    if (present(Cn)) Cn = Ctmp
+
+end subroutine qResponse1d
 
 
 subroutine sourceField1d(earth,lmax,coeff,period,grid,H,E)

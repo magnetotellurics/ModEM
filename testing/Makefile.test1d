@@ -19,6 +19,9 @@
 #   test_radial_potential   -- output_convention.f90's RADIAL_POTENTIAL radial_amplitude
 #                               vs RADIAL_SURFACE*l (external-potential V / Gauss-coefficient
 #                               formulation vs toroidal-potential T), and the LWS preset
+#   test_qresponse          -- qResponse1d (S1) and qResponse1d_s2 (S2): uniform-sphere
+#                               closed form, S1 vs S2 on a layered Earth, C(Q) relation,
+#                               flat-halfspace limit / native sign of Im(C)
 #   test_tau_sweep          -- field1d_s2.f90's earth%tau thin-sheet jump condition:
 #                               magnitude-error sweep and H phase/magnitude shift vs the
 #                               tau=0 (exact/analytic) reference; backs
@@ -43,7 +46,7 @@
 #   ./test_unit_sphere / ./test_earth_l1mneg1 /
 #   ./test_Tnr_uniform_sphere / ./test_s1_vs_s2_l1m0 /
 #   ./test_vs_modem_1D_impedance / ./test_norm_condon_shortley / ./test_reversals /
-#   ./test_radial_potential / ./test_tau_sweep
+#   ./test_radial_potential / ./test_tau_sweep / ./test_qresponse
 
 ROOT = ..
 
@@ -58,7 +61,7 @@ OBJ = $(OBJDIR)/math_constants.o $(OBJDIR)/utilities.o $(OBJDIR)/polpak.o \
       $(OBJDIR)/file_units.o $(OBJDIR)/GridDef.o $(OBJDIR)/sg_vector.o \
       $(OBJDIR)/output_convention.o $(OBJDIR)/field1d.o $(OBJDIR)/field1d_s2.o
 
-all: test_unit_sphere test_earth_l1mneg1 test_Tnr_uniform_sphere test_s1_vs_s2_l1m0 test_vs_modem_1D_impedance test_norm_condon_shortley test_reversals test_radial_potential test_tau_sweep
+all: test_unit_sphere test_earth_l1mneg1 test_Tnr_uniform_sphere test_s1_vs_s2_l1m0 test_vs_modem_1D_impedance test_norm_condon_shortley test_reversals test_radial_potential test_tau_sweep test_qresponse
 
 # field1d.f90 (S1) and field1d_s2.f90 (S2) vs
 # the same closed form (l=2,m=1)
@@ -155,5 +158,11 @@ test_tau_sweep: $(OBJDIR) $(OBJ) $(OBJDIR)/test_tau_sweep.o
 $(OBJDIR)/test_tau_sweep.o: test_tau_sweep.f90 $(OBJDIR)/field1d.o $(OBJDIR)/field1d_s2.o
 	$(F90) -c $(MODULE) $(FFLAGS) $(MPIFLAGS) test_tau_sweep.f90 -o $(OBJDIR)/test_tau_sweep.o
 
+test_qresponse: $(OBJDIR) $(OBJ) $(OBJDIR)/test_qresponse.o
+	$(F90) -o test_qresponse $(OBJ) $(OBJDIR)/test_qresponse.o
+
+$(OBJDIR)/test_qresponse.o: test_qresponse.f90 $(OBJDIR)/field1d.o $(OBJDIR)/field1d_s2.o
+	$(F90) -c $(MODULE) $(FFLAGS) $(MPIFLAGS) test_qresponse.f90 -o $(OBJDIR)/test_qresponse.o
+
 clean:
-	rm -rf $(OBJDIR) test_unit_sphere test_earth_l1mneg1 test_Tnr_uniform_sphere test_s1_vs_s2_l1m0 test_vs_modem_1D_impedance test_norm_condon_shortley test_reversals test_radial_potential test_tau_sweep
+	rm -rf $(OBJDIR) test_unit_sphere test_earth_l1mneg1 test_Tnr_uniform_sphere test_s1_vs_s2_l1m0 test_vs_modem_1D_impedance test_norm_condon_shortley test_reversals test_radial_potential test_tau_sweep test_qresponse

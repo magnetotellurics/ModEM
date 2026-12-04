@@ -107,27 +107,51 @@ Taking the ratio, $Z_e$ cancels:
 c=\frac{\Eg}{\Emodem}=H_\theta(Z_e-i\omega\mu_0\dair)=E_\phi-i\omega\mu_0\dair H_\theta
 =-i\omega\mu_0\,H_\theta\,(\dair+C),
 \end{equation}
-where $C\equiv Z_e/(i\omega\mu_0)$ is the C-response ($\approx4,28,132\,$km at $T=10,100,1000\,$s).
+where $C\equiv -Z_e/(i\omega\mu_0)$ is the C-response ($|C|\approx4,28,131\,$km at $T=10,100,1000\,$s;
+corrected 2026-11 from an earlier, sign-inconsistent $C\equiv Z_e/(i\omega\mu_0)$). Natively
+($e^{-i\omega t}$) $E_\phi/H_\theta=-i\omega\mu_0 C$ and $C=T_1(r_0)/T_1'(r_0)$; see \S\ref{sec:qc}.
 Hence
 \begin{equation}
 \boxed{\ G=-H_\theta(\text{surface})\,(\dair+C)\;\approx\;-H_\theta\,\dair\ }
 \end{equation}
 the surface horizontal field times the air-layer thickness; $C$ is the period-dependent residual.
 
-\paragraph{The geometric value of $H_\theta$.} From $T_1(r)=r^2+\beta/r$ at $r_0$,
-$T_1'(r_0)=2r_0-\beta/r_0^2$, so
+\paragraph{The geometric value of $H_\theta$.} FWD1D writes its fields in the \texttt{RADIAL\_SURFACE}
+normalization: $\mathrm{coeff}=1$ sets $T_l^{ext}=\frac{r_0^2}{l(l+1)}(r/r_0)^{l+1}$, a unit external radial
+field at the surface. Above the surface
+$T_l=\frac{r_0^2}{l(l+1)}\big[(r/r_0)^{l+1}+\hat\beta_l(r/r_0)^{-l}\big]$, so with $H_\theta=(1/r)T_l'Y_t$,
 \begin{equation}
-H_\theta(\text{surface})=-\Big(2-\tfrac{\beta}{r_0^3}\Big)\sqrt{\tfrac{3}{4\pi}}\sin\theta
-=-(2-Q_1)\sqrt{\tfrac{3}{4\pi}}\sin\theta,
+H_\theta(r_0)=\frac{(l+1)-l\hat\beta_l}{l(l+1)}\,Y_t=\frac{1+Q_l}{l}\,Y_t,
+\qquad
+H_\theta(\text{surface})\big|_{l=1}=-(1+Q_1)\sqrt{\tfrac{3}{4\pi}}\sin\theta,
 \end{equation}
-with $Q_1=\beta/r_0^3$ the $l=1$ Q-response (limits $Q_1=0$ insulator, $Q_1=l/(l+1)=\tfrac12$ perfect
-conductor). At MT/geomagnetic periods the mantle is a good conductor, $Q_1\to\tfrac12$, and at the
-equator
+with $Q_l=-\frac{l}{l+1}\hat\beta_l$ the standard Q-response (\S\ref{sec:qc}); limits $Q_1=0$
+(insulator, external field only) and $Q_1=\tfrac12$ (perfect conductor, horizontal field enhanced by
+$\tfrac32$). At MT/geomagnetic periods $Q_1\to\tfrac12$, and at the equator
 \begin{equation}
 \boxed{\ G=\tfrac32\sqrt{\dfrac{3}{4\pi}}\ \dair\;\approx\;0.733\,\dair\ }
 \end{equation}
-Here $\tfrac32=(2-Q_1)$ combines external ($2$) and induced ($-Q_1$) parts, $\sqrt{3/4\pi}$ is the
+Here $\tfrac32=(1+Q_1)$ combines external ($1$) and induced ($Q_1$) parts, $\sqrt{3/4\pi}$ is the
 $Y_1^0$ amplitude, and $\dair=\texttt{grid\%r(1)}\!\cdot\!1000-r_0\approx1.0\times10^{6}\,\mathrm{m}$.
+For \texttt{layered.prm}, $|1+Q_1|=1.4996,\,1.4975,\,1.4807$ at $T=10,100,1000\,$s.
+\emph{(Corrected 2026-11: an earlier version wrote $-(2-Q_1)$ with $Q_1=\beta/r_0^3$, mixing the
+dimensional $\alpha=1$ normalization with the \texttt{RADIAL\_SURFACE} output and omitting the
+$-l/(l+1)$ factor between $\beta$ and $Q$; the two errors cancel at $Q_1=\tfrac12$, so $G$ is
+unchanged. The corrected formula matches FWD1D's surface $H_\theta$ to $\sim10^{-3}$.)}
+
+\paragraph{The Q- and C-responses.}\label{sec:qc} With $\mathbf H=-\nabla V$,
+$V=a\sum_l[\varepsilon_l(r/a)^l+\iota_l(a/r)^{l+1}]Y_l^m$, the Q-response is $Q_l=\iota_l/\varepsilon_l$.
+Matching $H_r=l(l+1)T_l/r^2$ to $-\partial_rV$ gives
+\begin{equation}
+Q_l=-\frac{l}{l+1}\hat\beta_l=\frac{l}{l+1}\,\frac{s-(l+1)}{s+l},\quad s=\frac{aT_l'(a)}{T_l(a)},
+\qquad
+C_l=a\,\frac{l-(l+1)Q_l}{l(l+1)(1+Q_l)}=\frac{T_l(a)}{T_l'(a)}.
+\end{equation}
+Since global1d is natively $e^{-i\omega t}$, $Q_l$ and $C_l$ are the complex conjugates of the classical
+$e^{+i\omega t}$ values: for a half-space $C=1/\sqrt{-i\omega\mu_0\sigma}=(1+i)/\sqrt{2\omega\mu_0\sigma}$
+natively against the classical $C=h-ip=(1-i)/\sqrt{2\omega\mu_0\sigma}$, so natively $\operatorname{Im}C>0$,
+$\operatorname{Im}Q<0$. FWD1D writes both to \texttt{<output>.<solver>.qresp}
+(\texttt{OUTPUT\_QRESPONSE}, default on; \texttt{tools/plot\_qresp.py}).
 
 \paragraph{Numerical verification.}
 \begin{center}
