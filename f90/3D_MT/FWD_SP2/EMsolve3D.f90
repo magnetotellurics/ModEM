@@ -1495,6 +1495,7 @@ end subroutine SdivCorr ! SdivCorr
 
     read(ioFwdCtrl,'(a48)',advance='no',iostat=istat) string
     read(ioFwdCtrl,'(a80)',iostat=istat) solverControl%E0fileName
+    solverControl%E0fileName = adjustl(trim(solverControl%E0fileName))
     if (istat .eq. 0 ) then
         inquire(FILE=solverControl%E0fileName,EXIST=exists)
         if (index(string,'#')>0) then
