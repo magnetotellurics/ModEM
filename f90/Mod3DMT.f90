@@ -32,6 +32,7 @@ program Mod3DMT
      ! Output variable
      character(80)          :: header
      integer                :: ios
+     integer :: itx
 
 #ifdef MPI
       call  constructor_MPI
@@ -92,6 +93,12 @@ program Mod3DMT
             call RECV_nTx_nPol
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
+
+            call create_rhsVectorMTX(size(txDict), bAll)
+            do iTx = 1, size(txDict)
+                call create_rhsVector(grid, iTx, bAll % combs(iTx))
+            end do
+
             call unpack_BC_from_file(bAll)
       end if    
     end if
