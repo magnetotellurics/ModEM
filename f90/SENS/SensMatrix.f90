@@ -9,6 +9,11 @@ module sensMatrix
   !    without this metadata, sensitivity matrix is USELESS!
   use transmitters
   use receivers
+  use DataIO
+#ifdef HDF5
+  use ModEM_HDF5
+#endif
+  use DataTypes
 
   implicit none
 
@@ -316,6 +321,178 @@ Contains
     close(ioSens)
 
   end subroutine write_sensMatrixMTX
+
+#ifdef HDF5
+  subroutine write_sensMatrixMTX_hdf5(sensMatrix,cfile)
+
+      implicit none
+
+      type(sensMatrix_t), pointer	:: sensMatrix(:)
+      character (len=*), intent(in) :: cfile
+
+
+      type (sensMatrix_t), pointer :: sens
+      integer (kind=HID_T) :: file_id, tx_group_id
+
+      integer :: idt, iTx
+
+      character(len=100) :: tx_group_name
+
+      call ModEM_HDF5_create_file(cfile, H5F_ACC_TRUNC_F, file_id)
+      call ModEM_HDF5_add_attr(file_id, '_nc3_strict', 1)
+
+      ! Write the rxDict
+      !call write_rxdict(file_id, group_location='rxdict')
+
+      ! Write the grid - Just grab a pointer to the grid..
+      call write_geometry_modelParam_hdf5(file_id, sensMatrix(1) % v(1) % dm(1,1))
+
+      ! Create a dimension for the number of transmitters
+      call ModEM_HDF5_create_pure_dimension(file_id, 'nTx', size(sensMatrix, kind=HSIZE_T))
+
+      do iTx = 1, size(sensMatrix)
+
+          ! Create a group for this transmitter
+          sens => sensMatrix(iTx)
+
+          write(tx_group_name, '(A, I4.4)') 'iTx.', iTx
+          call ModEM_HDF5_create_group(file_id, tx_group_name, tx_group_id)
+
+          ! Create the dimensions
+          call ModEM_HDF5_create_pure_dimension(tx_group_id, 'nDataTypes', int(sens % ndt, kind=HSIZE_T))
+
+          ! Create a variable to hold this transmitter's value
+          call ModEM_HDF5_create_scalar_variable(tx_group_id, 'period', txDict(sens % tx) % period)
+
+          ! Write the sensitivity vectors
+          do idt = 1, sens % ndt
+            call write_sensVector_hdf5(tx_group_id, sens % v(idt), file_id)
+          end do 
+
+          call ModEM_HDF5_close_group(tx_group_id)
+      end do
+
+      call ModEM_HDF5_close_file(file_id)
+  end subroutine write_sensMatrixMTX_hdf5
+
+  function generate_sensVector_group_name(sens_vector) result(gname)
+
+      implicit none
+
+      type (sensVector_t), intent(in) :: sens_vector
+      character (len=512) :: gname  
+
+      character (len=80) :: dataTypeName
+
+      dataTypeName = trim(typeDict(sens_vector % dataType) % name)
+      write(gname, '(A)') trim(dataTypeName)
+
+  end function generate_sensVector_group_name
+
+  function generate_sens_variable_name(sens_vector, iComp, complex_part) result(var_name)
+
+      implicit none
+
+      type (sensVector_t), intent(in) :: sens_vector
+      integer, intent(in) :: iComp
+      character (len=*), optional, intent(in) :: complex_part
+
+      character (len=256) :: var_name
+      character (len=256) :: complex_part_lcl
+
+      if (present(complex_part)) then
+          complex_part_lcl = complex_part
+      else
+          complex_part_lcl = ''
+      end if
+
+
+      if (sens_vector % isComplex) then
+          write(var_name, '(3A)') trim(typeDict(sens_vector % dataType) % id(iComp)), '.', trim(complex_part_lcl)
+      else
+          write(var_name, '(A)') trim(typeDict(sens_vector % dataType) % id(iComp))
+      end if
+
+  end function generate_sens_variable_name
+
+  subroutine write_sensVector_hdf5(loc_id, sens_vector, file_id)
+
+      implicit none
+
+      integer (kind=HID_T), intent(in) :: loc_id
+      type (sensVector_t), intent(in) :: sens_vector
+      integer (kind=HID_T), intent(in) :: file_id
+
+      integer (kind=HID_T) :: sensVector_gid, sigma_gid, site_group_id
+
+      character(len=512) :: sens_vector_gname, datatype_name, var_name
+      character(len=512) :: site_group_name
+
+      integer :: iComp, iSite, iCompType, skipCompsBy
+
+      datatype_name = trim(typeDict(sens_vector % dataType) % name)
+      sens_vector_gname = generate_sensVector_group_name(sens_vector)
+
+      ! Create a group just for this 
+      call ModEM_HDF5_create_group(loc_id, trim(sens_vector_gname), sensVector_gid)
+
+      call ModEM_HDF5_create_pure_dimension(sensVector_gid, 'nComp', int(sens_vector % nComp, kind=HSIZE_T))
+      call ModEM_HDF5_create_pure_dimension(sensVector_gid, 'nSite', int(sens_vector % nSite, kind=HSIZE_T))
+
+      ! Create a variable for the name of this datatype
+      ! Also create a dimension for this name...
+      call ModEM_HDF5_create_pure_dimension(sensVector_gid, 'DATATYPE_STRLEN', len_trim(datatype_name, kind=HSIZE_T))
+      call ModEM_HDF5_add_string_variable(sensVector_gid, 'datatype', trim(datatype_name))
+      call ModEM_HDF5_attach_dim(sensVector_gid, 'DATATYPE_STRLEN', sensVector_gid, 'datatype', 1)
+
+      ! Write if the sensitivity is complex or not
+      call ModEM_HDF5_create_scalar_variable(sensVector_gid, 'isComplex', sens_vector % isComplex)
+
+      if (sens_vector % isComplex) then
+          skipCompsBy = 2
+      else
+          skipCompsBy = 1
+      end if 
+
+      iCompType = 1
+
+      ! Write sigma for each
+      do iSite = 1, sens_vector % nSite, 1
+        site_group_name(:) = ''
+
+        write(site_group_name, '(A)') trim(rxDict(sens_vector % rx(iSite)) % id)
+        call ModEM_HDF5_create_group(sensVector_gid, trim(site_group_name), site_group_id)
+
+        iCompType = 1
+        do iComp = 1, sens_vector % nComp, skipCompsBy
+            if (sens_vector % isComplex) then ! Complex data types, write both real and imaginary parts
+
+                ! Real component
+                var_name = generate_sens_variable_name(sens_vector, iCompType, 'real')
+                call write_sigma_hdf5(site_group_id, sens_vector % dm(iComp, iSite), dimension_location=file_id, &
+                    var_name=trim(var_name))
+
+                ! Imaginary component
+                var_name = generate_sens_variable_name(sens_vector, iCompType, 'imag')
+                call write_sigma_hdf5(site_group_id, sens_vector % dm(iComp+1, iSite), dimension_location=file_id, &
+                    var_name=trim(var_name))
+
+                iCompType = iCompType + 1
+            else ! Non-Complex data types - just write the component
+                var_name = generate_sens_variable_name(sens_vector, iCompType)
+                call write_sigma_hdf5(site_group_id, sens_vector % dm(iComp, iSite), dimension_location=file_id, &
+                    var_name=trim(var_name))
+                iCompType = iCompType + 1
+            end if
+        end do
+
+        call ModEM_HDF5_close_group(site_group_id)
+      end do
+
+      call ModEM_HDF5_close_group(sensVector_gid)
+
+  end subroutine write_sensVector_hdf5
+#endif
 
   !*********************************************************************
   ! implements direct (real) matrix vector multiplication d = J m

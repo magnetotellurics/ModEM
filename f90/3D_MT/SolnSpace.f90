@@ -12,6 +12,12 @@ use sg_vector
 use sg_boundary
 use sg_sparse_vector
 use transmitters
+use ModelSpace
+
+#ifdef HDF5
+use ModEM_HDF5
+use hdf5
+#endif
 
 implicit none
 
@@ -160,6 +166,13 @@ end interface
     logical         :: allocated = .false.
   end type rhsVectorMTX_t
 
+#ifdef HDF5
+  type :: soln_group_iter_type
+      type (solnVectorMTX_t), pointer :: vector_mtx => null()
+      type (solnVector_t), pointer :: vector => null()
+      integer :: pol_index = 0
+  end type
+#endif
 contains
 
 !**********************************************************************
@@ -402,25 +415,42 @@ contains
             form = 'unformatted'
          else if (ftype_lcl == 'ascii') then
             form = 'formatted'
+         else if (ftype_lcl == 'HDF5') then
+            call compiled_with_HDF5_check()
+            form = 'HDF5'
          else
+             write(0,*) "Warning: Unkown ftype '", trim(ftype_lcl), "' passed into write_solnVector. "
+             write(0,*) "Warning: Choices are: '[binary | ascii | HDF5 ]'"
+             write(0,*) "Warning: reverting back to binary for esoln files"
              ftype_lcl = 'binary'
              form = 'unformatted'
          end if
 
-         fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(e % pol_index(pol_index_lcl))))
-         open(newunit=fid, file=trim(fname), action='write', form=form, status='replace', &
-                iostat=iostat, iomsg=iomsg)
-         if (iostat /= 0) then
-             write(0,'(A, A, A)') "ERROR: There was an issue when opening: '", trim(fname), "' for writing:"
-             write(0,'(A, A)') "ERROR: Reason: ", trim(iomsg)
-             call ModEM_abort()
+         if (form == 'HDF5') then
+             fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(e % pol_index(pol_index_lcl))), '.h5')
+         else
+             fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(e % pol_index(pol_index_lcl))), '.cvec')
+             open(newunit=fid, file=trim(fname), action='write', form=form, status='replace', &
+                    iostat=iostat, iomsg=iomsg)
+             if (iostat /= 0) then
+                 write(0,'(A, A, A)') "ERROR: There was an issue when opening: '", trim(fname), "' for writing:"
+                 write(0,'(A, A)') "ERROR: Reason: ", trim(iomsg)
+                 call ModEM_abort()
+             end if
          end if
 
          write(6, '(A, i4.4, A, A, A, A)') "Saving electric solution for Tx: ", e % tx, " pol: '", &
              trim(e % pol_name(pol_index_lcl)), "' to file: ", trim(fname) 
 
-         call write_cvector(fid, e % pol(pol_index_lcl), ftype_lcl)
-         close(fid)
+         if (form == 'HDF5') then
+             call compiled_with_HDF5_check()
+#ifdef HDF5 
+             call write_solnVector_HDF5(fname, e, pol_index)
+#endif
+         else
+            call write_cvector(fid, e % pol(pol_index_lcl), ftype_lcl)
+            close(fid)
+         end if
 
      end subroutine write_solnVector
 
@@ -440,6 +470,9 @@ contains
          integer :: pol_index_lcl
          integer :: iostat
          logical :: file_exists
+#ifdef HDF5
+         integer (kind=HID_T) :: file_id
+#endif
 
          if (.not. e % allocated) then
              write(0,*) "ERROR: solnVector_t (argument e) msut be allocated before calling read_solnVector"
@@ -463,43 +496,62 @@ contains
             form = 'unformatted'
          else if (ftype_lcl == 'ascii') then
             form = 'formatted'
+         else if (ftype_lcl == 'HDF5') then
+             call compiled_with_HDF5_check()
+             form = 'HDF5'
          else
+             write(0,*) "Warning: Unkown ftype '", trim(ftype_lcl), "' passed into read_solnVector. "
+             write(0,*) "Warning: Choices are: '[binary | ascii | HDF5 ]'"
+             write(0,*) "Warning: reverting back to binary for esoln files"
              ftype_lcl = 'binary'
              form = 'unformatted'
          end if
 
-         fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(pol_index_lcl)))
+         if (form == 'binary' .or. form == 'ascii') then
+             fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(pol_index_lcl)), '.cvec')
+         else if (form == 'HDF5') then
+             fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(pol_index_lcl)), '.h5')
+         end if
 
-         if (.not. does_esoln_file_exist(e, prefix)) then
+         if (.not. does_esoln_file_exist(e, prefix, ftype=ftype_lcl)) then
              write(0,*) "ERROR: The file for this solnVector_t (argument e) does not exist"
              write(0,*) "ERROR: Could not find: ", trim(fname)
              call ModEM_abort()
          end if
 
-         open(newunit=fid, file=trim(fname), action='read', form=form, status='old', &
-                iostat=iostat, iomsg=iomsg)
-         if (iostat /= 0) then
-             write(0,'(A, A, A)') "ERROR: There was an issue when opening: '", trim(fname), "' for reading:"
-             write(0,'(A, A)') "ERROR: Reason: ", trim(iomsg)
-             call ModEM_abort()
-         end if
+         if (form == 'binary' .or. form == 'ascii') then
+             open(newunit=fid, file=trim(fname), action='read', form=form, status='old', &
+                    iostat=iostat, iomsg=iomsg)
+             if (iostat /= 0) then
+                 write(0,'(A, A, A)') "ERROR: There was an issue when opening: '", trim(fname), "' for reading:"
+                 write(0,'(A, A)') "ERROR: Reason: ", trim(iomsg)
+                 call ModEM_abort()
+             end if
 
-         call read_cvector(fid, e % pol(pol_index_lcl), ftype_lcl)
-         close(fid)
+             call read_cvector(fid, e % pol(pol_index_lcl), ftype_lcl)
+             close(fid)
+        else if (form == 'HDF5') then
+            call compiled_with_HDF5_check()
+#ifdef HDF5
+            call ModEM_HDF5_open_file(fname, H5F_ACC_RDONLY_F, file_id)
+            call read_solnVector_groups(file_id, e=e, pol_index=pol_index_lcl)
+            call ModEM_HDF5_close_file(file_id)
+#endif
+        end if
 
      end subroutine read_solnVector
 
-     !**********************************************************************
-     function does_esoln_file_exist(e, prefix, pol_index) result(file_exists)
+#ifdef HDF5
+
+     subroutine write_solnVector_HDF5(fname, e, pol_index)
 
          implicit none
 
+         character (len=*), intent(in) :: fname
          type (solnVector_t), intent(in) :: e
-         character(len=*), intent(in) :: prefix
          integer, optional, intent(in) :: pol_index
-         character(len=512) :: fname
-         logical :: file_exists
 
+         integer (kind=HID_T) :: file_id
          integer :: pol_index_lcl
 
          if (present(pol_index)) then
@@ -508,28 +560,710 @@ contains
              pol_index_lcl = 1
          end if
 
+         call ModEM_HDF5_create_file(trim(fname), H5F_ACC_TRUNC_F, file_id)
+         call write_solnVector_attributes(file_id)
+         call write_solnVector_dimensions_hdf5(file_id, e, pol_index_lcl)
+         call write_solnVector_vars_hdf5(file_id, e, pol_index_lcl)
+         call ModEM_HDF5_close_file(file_id)
+
+     end subroutine write_solnVector_HDF5
+
+     subroutine write_solnVector_attributes(file_id)
+
+         implicit none
+
+         integer (kind=HID_T), intent(in) :: file_id
+
+         character (len=512) :: hdf5_version_str
+
+         call ModEM_HDF5_get_version(hdf5_version_str)
+         call ModEM_HDF5_add_attr(file_id, '_HDF5_version', trim(hdf5_version_str))
+         call ModEM_HDF5_add_attr(file_id, '_nc3_strict', 1)
+
+     end subroutine write_solnVector_attributes
+
+     subroutine write_solnVector_dimensions_hdf5(file_id, e, pol_index)
+
+         implicit none
+
+         integer (kind=HID_T), intent(in) :: file_id
+         type (solnVector_t), intent(in) :: e
+         integer, optional, intent(in) :: pol_index
+
+         type (cvector), pointer :: vector
+
+         integer :: pol_index_lcl
+
+         integer (kind=HID_T) :: nx_dset_id, ny_dset_id, nz_dset_id
+         integer (kind=HID_T) :: nxp1_dset_id, nyp1_dset_id, nzp1_dset_id
+
+         integer (kind=HID_T) :: nx_dspace_id, ny_dspace_id, nz_dspace_id
+         integer (kind=HID_T) :: nxp1_dspace_id, nyp1_dspace_id, nzp1_dspace_id
+
+         integer (kind=HID_T) :: pol_str_dim_dspace_id, pol_str_dim_dset_id
+
+         character (len=512) :: hdf5_version_str
+
+         if (present(pol_index)) then
+             pol_index_lcl = pol_index
+         else
+             pol_index_lcl = 1
+         end if
+
+         vector => e % pol(pol_index_lcl)
+
+         ! Make a ONE dimension
+
+         ! Make a dimension the size of our polorization string length (2 at the moment)
+         call ModEM_HDF5_create_dataspace(1, (/int(2, kind=HSIZE_T)/), pol_str_dim_dspace_id)
+         call ModEM_HDF5_create_dataset(file_id, 'POL_NAME_STR_LEN', H5T_NATIVE_INTEGER, pol_str_dim_dspace_id, pol_str_dim_dset_id)
+         call ModEM_HDF5_make_dataset_pure_dimension(pol_str_dim_dset_id)
+         call ModEM_HDF5_close_dataspace(pol_str_dim_dspace_id)
+         call ModEM_HDF5_close_dataset(pol_str_dim_dset_id)
+
+         ! Should we write the dimensions here?
+         call ModEM_HDF5_create_dataspace(1, (/int(vector % nx, kind=HSIZE_T)/),   nx_dspace_id)
+         call ModEM_HDF5_create_dataspace(1, (/int(vector % nx+1, kind=HSIZE_T)/), nxp1_dspace_id)
+         call ModEM_HDF5_create_dataspace(1, (/int(vector % ny, kind=HSIZE_T)/),   ny_dspace_id)
+         call ModEM_HDF5_create_dataspace(1, (/int(vector % ny+1, kind=HSIZE_T)/), nyp1_dspace_id)
+         call ModEM_HDF5_create_dataspace(1, (/int(vector % nz, kind=HSIZE_T)/),   nz_dspace_id)
+         call ModEM_HDF5_create_dataspace(1, (/int(vector % nz+1, kind=HSIZE_T)/), nzp1_dspace_id)
+
+         call ModEM_HDF5_create_dataset(file_id, 'nx',   H5T_NATIVE_INTEGER, nx_dspace_id, nx_dset_id)
+         call ModEM_HDF5_create_dataset(file_id, 'nxp1', H5T_NATIVE_INTEGER, nxp1_dspace_id, nxp1_dset_id)
+         call ModEM_HDF5_create_dataset(file_id, 'ny',   H5T_NATIVE_INTEGER, ny_dspace_id, ny_dset_id)
+         call ModEM_HDF5_create_dataset(file_id, 'nyp1', H5T_NATIVE_INTEGER, nyp1_dspace_id, nyp1_dset_id)
+         call ModEM_HDF5_create_dataset(file_id, 'nz',   H5T_NATIVE_INTEGER, nz_dspace_id, nz_dset_id) 
+         call ModEM_HDF5_create_dataset(file_id, 'nzp1', H5T_NATIVE_INTEGER, nzp1_dspace_id, nzp1_dset_id) 
+
+         ! Make these 'Pure' NetCDF dimensions. A pure dimension is a dimension which just has a number
+         ! in the variable section and not a defined variable.
+         !
+         ! Would it be good to include the dimension sizes here?
+         call ModEM_HDF5_make_dataset_pure_dimension(nx_dset_id)
+         call ModEM_HDF5_make_dataset_pure_dimension(nxp1_dset_id)
+         call ModEM_HDF5_make_dataset_pure_dimension(ny_dset_id)
+         call ModEM_HDF5_make_dataset_pure_dimension(nyp1_dset_id)
+         call ModEM_HDF5_make_dataset_pure_dimension(nz_dset_id)
+         call ModEM_HDF5_make_dataset_pure_dimension(nzp1_dset_id)
+
+         call ModEM_HDF5_close_dataspace(nx_dspace_id)
+         call ModEM_HDF5_close_dataspace(nxp1_dspace_id)
+         call ModEM_HDF5_close_dataspace(ny_dspace_id)
+         call ModEM_HDF5_close_dataspace(nyp1_dspace_id)
+         call ModEM_HDF5_close_dataspace(nz_dspace_id)
+         call ModEM_HDF5_close_dataspace(nzp1_dspace_id)
+
+         call ModEM_HDF5_close_dataset(nx_dset_id)
+         call ModEM_HDF5_close_dataset(nxp1_dset_id)
+         call ModEM_HDF5_close_dataset(ny_dset_id)
+         call ModEM_HDF5_close_dataset(nyp1_dset_id)
+         call ModEM_HDF5_close_dataset(nz_dset_id)
+         call ModEM_HDF5_close_dataset(nzp1_dset_id)
+
+     end subroutine write_solnVector_dimensions_hdf5
+
+     subroutine write_solnVector_vars_hdf5(file_id, e, pol_index)
+         ! Todo: pass in either a file_id, or an fname?
+         ! need to write this into a group so that we can
+         ! easily create the solnVector_MTX variable.
+
+         ! Each SolnVector creates its own group - We should use the period for
+         ! the group name...
+
+         implicit none
+
+         integer (kind=HID_T), intent(in) :: file_id
+         type (solnVector_t), intent(in) :: e
+         integer, optional, intent(in) :: pol_index
+
+         integer :: pol_index_lcl
+         integer :: pol_mode
+
+         integer (HSIZE_T) :: dims_mem(4)
+
+         type (cvector), pointer :: vector
+
+         integer (kind=HID_T) :: xreal_dset_id, yreal_dset_id, zreal_dset_id
+         integer (kind=HID_T) :: ximag_dset_id, yimag_dset_id, zimag_dset_id
+         integer (kind=HID_T) :: x_mem_space_id, y_mem_space_id, z_mem_space_id
+         integer (kind=HID_T) :: x_dspace_id, y_dspace_id, z_dspace_id
+         integer (kind=HID_T) :: root_group_id
+         integer (kind=HID_T) :: tx_group_id
+         integer (kind=HID_T) :: tx_dspace_id, tx_dset_id
+         integer (kind=HID_T) :: pol_dspace_id, pol_dset_id
+         integer (kind=HID_T) :: pol_str_dspace_id, pol_str_dset_id
+         integer (kind=HID_T) :: omega_dspace_id, omega_dset_id
+
+         character (len=512) :: esoln_group_name
+         logical ::  file_exists
+         
+         if (present(pol_index)) then
+             pol_index_lcl = pol_index
+         else
+             pol_index_lcl = 1
+         end if
+
+         vector => e % pol(pol_index_lcl)
+
+         ! In MPI workers set_e_soln stores mode Pol_index(k) in slot k, so label by Pol_index
+         pol_mode = e % Pol_index(pol_index_lcl)
+
+         ! Create group name
+         esoln_group_name = construct_esoln_group_name(e%tx, trim(e % pol_name(pol_mode)))
+         call ModEM_HDF5_create_group(file_id, trim(esoln_group_name), tx_group_id)
+
+         ! Write the transmitter's period as a variable
+         call ModEM_HDF5_create_scalar_dataspace(tx_dspace_id)
+         call ModEM_HDF5_create_dataset(tx_group_id, 'period', H5T_NATIVE_DOUBLE, tx_dspace_id, tx_dset_id)
+         call ModEM_HDF5_write_dataset(tx_dset_iD, txDict(e % tx) % period)
+         call ModEM_HDF5_close_dataset(tx_dset_id)
+         call ModEM_HDF5_close_dataspace(tx_dspace_id)
+
+         call ModEM_HDF5_create_scalar_dataspace(tx_dspace_id)
+         call ModEM_HDF5_create_dataset(tx_group_id, 'tx', H5T_NATIVE_INTEGER, tx_dspace_id, tx_dset_id)
+         call ModEM_HDF5_write_dataset(tx_dset_iD, e % tx)
+         call ModEM_HDF5_close_dataset(tx_dset_id)
+         call ModEM_HDF5_close_dataspace(tx_dspace_id)
+
+         ! Write the transmitter's period as a integer variable
+         call ModEM_HDF5_create_scalar_dataspace(pol_dspace_id)
+         call ModEM_HDF5_create_dataset(tx_group_id, 'polarization', H5T_NATIVE_INTEGER, pol_dspace_id, pol_dset_id)
+         call ModEM_HDF5_write_dataset(pol_dset_id, pol_mode)
+         call ModEM_HDF5_close_dataspace(pol_dspace_id)
+         call ModEM_HDF5_close_dataset(pol_dset_id)
+
+         ! Write Omega
+         call ModEM_HDF5_create_scalar_dataspace(omega_dspace_id)
+         call ModEM_HDF5_create_dataset(tx_group_id, 'omega', H5T_NATIVE_DOUBLE, omega_dspace_id, omega_dset_id)
+         call ModEM_HDF5_write_dataset(omega_dset_id, txDict(e % tx) % omega)
+         call ModEM_HDF5_close_dataspace(omega_dspace_id)
+         call ModEM_HDF5_close_dataset(omega_dset_id)
+
+         ! Write the transmitter's polarization as a string variable
+         call ModEM_HDF5_add_string_variable(tx_group_id, 'polarization_str', trim(e % pol_name(pol_mode)))
+         ! TODO: Fix this
+         !call ModEM_HDF5_attach_dim(file_id, 'POL_NAME_STR_LEN', tx_group_id, 'polarization_str', 1)
+
+         ! Creat tt he dataspace that will resprent what the arrays will look like in the will look like
+         call ModEM_HDF5_create_dataspace(rank(vector % x), (/shape(vector % x, kind=HSIZE_T)/), x_dspace_id)
+         call ModEM_HDF5_create_dataspace(rank(vector % y), (/shape(vector % y, kind=HSIZE_T)/), y_dspace_id)
+         call ModEM_HDF5_create_dataspace(rank(vector % z), (/shape(vector % z, kind=HSIZE_T)/), z_dspace_id)
+
+         !
+         ! X Arrays
+         !
+         dims_mem = [2_HSIZE_T, size(vector%x, 1, kind=HSIZE_T), size(vector % x, 2, kind=HSIZE_T), size(vector%x, 3, kind=HSIZE_T)]
+         call ModEM_HDF5_create_dataspace(size(dims_mem), dims_mem, x_mem_space_id)
+         call ModEM_HDF5_create_complex_dataset(tx_group_id, "x_real", "x_imag", x_dspace_id, xreal_dset_id, ximag_dset_id)
+         call MOdEM_HDF5_write_dataset(xreal_dset_id, ximag_dset_id, vector % x, x_mem_space_id, x_dspace_id)
+
+         ! Attach dimensions to xreal and ximag
+         call ModEM_HDF5_attach_dim(file_id, 'nx', xreal_dset_id, 3)
+         call ModEM_HDF5_attach_dim(file_id, 'nyp1', xreal_dset_id, 2)
+         call ModEM_HDF5_attach_dim(file_id, 'nzp1', xreal_dset_id, 1)
+
+         call ModEM_HDF5_attach_dim(file_id, 'nx', ximag_dset_id, 3)
+         call ModEM_HDF5_attach_dim(file_id, 'nyp1', ximag_dset_id, 2)
+         call ModEM_HDF5_attach_dim(file_id, 'nzp1', ximag_dset_id, 1)
+
+         !
+         ! Y Arrays
+         !
+         dims_mem = [2_HSIZE_T, size(vector % y, 1, kind=HSIZE_T), size(vector % y, 2, kind=HSIZE_T), size(vector % y, 3, kind=HSIZE_T)]
+         call ModEM_HDF5_create_dataspace(size(dims_mem), dims_mem, y_mem_space_id)
+
+         call ModEM_HDF5_create_complex_dataset(tx_group_id, "y_real", "y_imag", y_dspace_id, yreal_dset_id, yimag_dset_id)
+         call MOdEM_HDF5_write_dataset(yreal_dset_id, yimag_dset_id, vector % y, y_mem_space_id, y_dspace_id)
+
+         call ModEM_HDF5_attach_dim(file_id, 'nxp1', yreal_dset_id, 3)
+         call ModEM_HDF5_attach_dim(file_id, 'ny', yreal_dset_id, 2)
+         call ModEM_HDF5_attach_dim(file_id, 'nzp1', yreal_dset_id, 1)
+
+         call ModEM_HDF5_attach_dim(file_id, 'nxp1', yimag_dset_id, 3)
+         call ModEM_HDF5_attach_dim(file_id, 'ny', yimag_dset_id, 2)
+         call ModEM_HDF5_attach_dim(file_id, 'nzp1', yimag_dset_id, 1)
+
+         !
+         ! Z Arrays
+         !
+         dims_mem = [2_HSIZE_T, size(vector % z, 1, kind=HSIZE_T), size(vector % z, 2, kind=HSIZE_T), size(vector % z, 3, kind=HSIZE_T)]
+         call ModEM_HDF5_create_dataspace(size(dims_mem), dims_mem, z_mem_space_id)
+
+         call ModEM_HDF5_create_complex_dataset(tx_group_id, "z_real", "z_imag", z_dspace_id, zreal_dset_id, zimag_dset_id)
+         call MOdEM_HDF5_write_dataset(zreal_dset_id, zimag_dset_id, vector % z, z_mem_space_id, z_dspace_id)
+
+         call ModEM_HDF5_attach_dim(file_id, 'nxp1', zreal_dset_id, 3)
+         call ModEM_HDF5_attach_dim(file_id, 'nyp1', zreal_dset_id, 2)
+         call ModEM_HDF5_attach_dim(file_id, 'nz', zreal_dset_id, 1)
+
+         call ModEM_HDF5_attach_dim(file_id, 'nxp1', zimag_dset_id, 3)
+         call ModEM_HDF5_attach_dim(file_id, 'nyp1', zimag_dset_id, 2)
+         call ModEM_HDF5_attach_dim(file_id, 'nz', zimag_dset_id, 1)
+
+         call ModEM_HDF5_close_dataset(xreal_dset_id)
+         call ModEM_HDF5_close_dataset(ximag_dset_id)
+         call ModEM_HDF5_close_dataspace(x_dspace_id)
+         call ModEM_HDF5_close_dataspace(x_mem_space_id)
+
+         call ModEM_HDF5_close_dataset(yreal_dset_id)
+         call ModEM_HDF5_close_dataset(yimag_dset_id)
+         call ModEM_HDF5_close_dataspace(y_dspace_id)
+         call ModEM_HDF5_close_dataspace(y_mem_space_id)
+
+         call ModEM_HDF5_close_dataset(zreal_dset_id)
+         call ModEM_HDF5_close_dataset(zimag_dset_id)
+         call ModEM_HDF5_close_dataspace(z_dspace_id)
+         call ModEM_HDF5_close_dataspace(z_mem_space_id)
+
+         call ModEM_HDF5_close_group(tx_group_id)
+
+     end subroutine write_solnVector_vars_hdf5
+
+     subroutine write_solnVectorMTX_HDF5(eAll, fname)
+
+         implicit none
+
+         type(solnVectorMTX_t), intent(inout)  :: eAll
+         character (len=*), intent(in) :: fname
+
+         integer :: iTx, iPol
+         integer (kind=HID_T) :: file_id, grid_gid
+         integer (kind=HID_T) :: ntx_dspace_id, ntx_dset_id
+
+
+         ! Check if eAll is allocated
+         if (.not. eAll % allocated) then
+             call errStop("ERROR: solnVectorMTX_t (argument eAll) msut be allocated before calling write_solnVector_MTX_HDF5")
+         end if
+
+         ! Open a file
+         call ModEM_HDF5_create_file(trim(fname), H5F_ACC_TRUNC_F, file_id)
+         call write_solnVector_attributes(file_id)
+
+         ! Use a single solns for the dimensions
+         call write_solnVector_dimensions_hdf5(file_id, eAll % solns(1), 1)
+
+         ! We normally do not write out the grid_spacing for the Model param files,
+         ! instead, we calculated it after we read in the cell centers (at least with HDF5)
+         ! However, the binary/ASCII versions do write out the grid spacing, so lets do the same.
+         !
+         ! Perhaps if there is a need for the future, we update this code to calculate the grid
+         ! spacing on the fly.
+         call write_geometry_hdf5(file_id, eAll % solns(1) % grid)
+         call write_gridSpacing_hdf5(file_id, eAll % solns(1) % grid)
+
+         ! Write the number of transmitters
+         call ModEM_HDF5_create_scalar_dataspace(nTx_dspace_id)
+         call ModEM_HDF5_create_dataset(file_id, 'nTx', H5T_NATIVE_INTEGER, ntx_dspace_id, ntx_dset_id)
+         call ModEM_HDF5_write_dataset(ntx_dset_id, eAll % nTx)
+         call ModEM_HDF5_make_dataset_pure_dimension(ntx_dset_id)
+         call ModEM_HDF5_close_dataset(ntx_dset_id)
+         call ModEM_HDF5_close_dataspace(ntx_dspace_id)
+
+         do iTx = 1, eAll % nTx
+            do iPol = 1, eAll % solns(iTx) % nPol
+                call write_solnVector_vars_hdf5(file_id, eAll % solns(iTx), iPol)
+            end do
+         end do
+
+         call ModEM_HDF5_close_file(file_id)
+
+     end subroutine write_solnVectorMTX_HDF5
+
+     function construct_esoln_group_name(iTx, pol_name) result(fname)
+
+         implicit none
+         integer, intent(in) :: iTx
+         character(len=*), intent(in) :: pol_name
+         character(len=512)  :: fname
+
+         write(fname, '(A, I4.4, A, A)') 'iTx.', iTx, '.', trim(pol_name)
+
+     end function construct_esoln_group_name
+
+
+     subroutine read_solnVectorMTX_hdf5(grid, eAll, fname)
+
+         use iso_c_binding, only : c_ptr, c_loc, c_funptr
+
+         implicit none
+
+         type (grid_t), intent(inout) :: grid
+         type (solnVectorMTX_t), intent(inout) :: eAll
+         character (len=*), intent(in) :: fname
+
+         integer (kind=HID_T) :: file_id, nTx_dset_id
+         integer :: nTx, iTx
+
+         ! Open the HDF5 file
+         call ModEM_HDF5_open_file(fname, H5F_ACC_RDONLY_F, file_id)
+
+         ! Read the grid from the file if its present..
+         if (grid % allocated) then
+             call deall_grid(grid)
+         end if
+         call read_geometry_hdf5(file_id, grid)
+         call read_gridSpacing_hdf5(file_id, grid)
+         call setup_grid(grid)
+
+         ! Read the number of transmitters from the file..
+         call ModEM_HDF5_open_dataset(file_id, 'nTx', nTx_dset_id)
+         call ModEM_HDF5_read_dataset(nTx_dset_id, nTx)
+         call ModEM_HDF5_close_dataset(nTx_dset_id)
+
+         ! Allocate the eAll:
+         call create_solnVectorMTX(nTx,eAll)
+         do iTx=1,nTx
+            call create_solnVector(grid, iTx, eAll % solns(iTx))
+         end do		  
+
+         ! Read each esoln group by using an interation
+         call read_solnVector_groups(file_id, eALl=eAll)
+
+         call ModEM_HDF5_close_file(file_id)
+
+     end subroutine read_solnVectorMTX_hdf5
+
+     subroutine read_solnVector_groups(file_id, e, eAll, pol_index)
+         ! The HDF5 solution vectors will have at least one group for each period
+         ! with the names in the form of: itx.nnnn.Ex/Ey. We may have all of them, in
+         ! case of the solution vector MTX. Thus we really don't know how many we have.
+         !
+         ! Thus, we can use this function to read n number of solution vectors using
+         ! HDF5 iteration mechanism.
+         !
+         ! When calling this function, you should either pass in e, or eAll, but
+         ! not both. Furthermore, either of these two types should be completely
+         ! allocated.
+         !
+         ! This function will then read in the solnVector groups into the
+         ! appropriate type you pass in.
+
+         use iso_c_binding, only : c_ptr, c_f_pointer, c_funloc
+
+         implicit none
+
+         integer (kind=HID_T), intent(in) :: file_id
+         type(solnVector_t), optional, target, intent(inout)  :: e
+         type(solnVectorMTX_t), optional, target, intent(inout)  :: eAll
+         integer, optional, intent(in) :: pol_index
+
+         type (c_ptr) :: ptr
+         type (c_funptr) :: funptr
+
+         integer :: hdferr
+         integer :: return_value
+         integer (kind=HSIZE_T) :: idx 
+         type(soln_group_iter_type), target :: soln_group_iter
+
+         integer :: iTx, iPol
+
+         if (present(eAll) .and. .not. present(e)) then
+            soln_group_iter % vector => null()
+            soln_group_iter % vector_mtx => eAll
+         else if (present(e) .and. .not. present(eAll)) then 
+            soln_group_iter % vector => e
+            soln_group_iter % vector_mtx => null()
+         else
+            write(0,*) 'Error: When calling read_solnVector_MTX_blocks you must pass in either '
+            write(0,*) 'Error: a solnVector_t (e) or solnVectorMTX_t (eAll), but not both!'
+            call ModEM_abort()
+         end if
+
+         if (present(pol_index)) then
+            soln_group_iter % pol_index = pol_index
+         end if
+
+         idx = 0
+         funptr = c_funloc(read_solnVector_HDF5_group_callback)
+         ptr = c_loc(soln_group_iter)
+         call h5literate_f(file_id, H5_INDEX_NAME_F, H5_ITER_NATIVE_F, idx, funptr, ptr, return_value, hdferr)
+
+     end subroutine read_solnVector_groups
+
+     integer function read_solnVector_HDF5_group_callback(loc_id, name, info, soln_group_iter_ptr) bind(c)
+         ! This function should never be called directly. Instead, you should call
+         ! read_solnVector_groups instead. This function is only intended to be called by
+         ! h5literate_f, which is a HDF5 routine to iterate through locations.
+
+         ! This function is handy, as it can read solnVectors associated with a SolnVectorMTX
+         ! or just a single solnVector.
+         !
+         ! See read_solnVector_groups for more details.
+
+         use iso_c_binding, only : c_ptr, c_null_char, c_f_pointer
+
+         implicit none
+
+         integer (kind=HID_T), value:: loc_id
+         character(len=1), dimension(1:25) :: name ! must have LEN=1 for bind(C) strings
+         type (c_ptr) :: info
+         type (c_ptr), value :: soln_group_iter_ptr
+
+         type (soln_group_iter_type), pointer :: soln_group_iter
+         type(h5o_info_t) :: oinfo
+         character(len=256) :: f_name
+         integer :: i
+         integer :: hdferr
+
+         integer (kind=HID_T) :: pol_dset_id
+         integer (kind=HID_T) :: pol_dspace_id
+         integer :: pol_idx
+
+         integer (kind=HID_T) :: tx_dset_id
+         integer (kind=HID_T) :: tx_dspace_id
+         integer :: tx
+
+         integer (kind=HID_T) :: nx_dspace_id, nxp1_dspace_id
+         integer (kind=HID_T) :: nx_dset_id, nxp1_dset_id
+         integer (kind=HID_T) :: ny_dset_id, nyp1_dset_id
+         integer (kind=HID_T) :: ny_dspace_id, nyp1_dspace_id
+         integer (kind=HID_T) :: nz_dset_id, nzp1_dset_id
+         integer (kind=HID_T) :: nz_dspace_id, nzp1_dspace_id
+         integer (kind=HID_T) :: x_mem_space_id, y_mem_space_id, z_mem_space_id
+
+         integer (kind=HID_T) :: x_real_dset_id, x_imag_dset_id
+         integer (kind=HID_T) :: x_real_dspace_id, x_imag_dspace_id
+         integer (kind=HSIZE_T), pointer :: x_dims
+
+         integer (kind=HID_T) :: y_real_dset_id, y_imag_dset_id
+         integer (kind=HID_T) :: y_real_dspace_id, y_imag_dspace_id
+         integer (kind=HSIZE_T), pointer :: y_dims
+
+         integer (kind=HID_T) :: z_real_dset_id, z_imag_dset_id
+         integer (kind=HID_T) :: z_real_dspace_id, z_imag_dspace_id
+         integer (kind=HSIZE_T), pointer :: z_dims
+
+         integer (kind=HSIZE_T) :: nx, nxp1
+         integer (kind=HSIZE_T) :: ny, nyp1
+         integer (kind=HSIZE_T) :: nz, nzp1
+
+         integer (kind=HID_T) :: group_id
+
+         integer (HSIZE_T) :: dims_mem(4)
+
+         logical :: reading_vector, reading_mtx
+         integer :: mtx_idx
+         integer :: tx_index
+
+         type (solnVector_t), pointer :: this_soln => null()
+
+         call c_f_pointer(soln_group_iter_ptr, soln_group_iter)
+
+         reading_vector = associated(soln_group_iter % vector)
+         reading_mtx = associated(soln_group_iter % vector_mtx)
+
+         if (reading_vector .and. reading_mtx) then
+            call errStop('Can only read either a solnVectorMTX or a solnVector, but not both!')
+         end if
+
+         f_name = ""
+         do i = 1, len(f_name)
+            if (name(i) == c_null_char) exit
+            f_name(i:i) = name(i)
+         end do
+
+         ! Get info about the location, to see if it is a group or not...
+         call h5oget_info_by_name_f(loc_id, trim(f_name), oinfo, hdferr)
+         ! Skip this item if it is not a group
+         if (oinfo % type /= H5O_TYPE_GROUP_F) then
+            read_solnVector_HDF5_group_callback = 0
+            return
+         end if
+
+         ! Skip this group if it does not start with 'iTx.'
+         if (index(f_name, 'iTx.') /= 1) then
+            read_solnVector_HDF5_group_callback = 0
+            return
+         end if
+
+         ! Read the polarization and the transmitter (tx)
+         call ModEM_hdf5_open_dataset(loc_id, trim(f_name)//'/polarization', pol_dset_id)
+         call ModEM_HDF5_read_dataset(pol_dset_id, pol_idx)
+         call ModEM_HDF5_close_dataset(pol_dset_id)
+
+         ! Read the TX index of this group, this will inform us where we should read 
+         ! this vector into (if we are reading into a solnVectorMTX)
+         call ModEM_hdf5_open_dataset(loc_id, trim(f_name)//'/tx', tx_dset_id)
+         call ModEM_HDF5_read_dataset(tx_dset_id, mtx_idx)
+         call ModEM_HDF5_close_dataset(tx_dset_id)
+
+         ! We can use some pointers to read into the correct place.
+         ! This function will always only read one solnVector at a time!
+         if (reading_mtx) then
+            this_soln => soln_group_iter % vector_mtx % solns(mtx_idx)
+         end if 
+
+         if (reading_vector) then
+            this_soln => soln_group_iter % vector
+            if (soln_group_iter % pol_index > 0) then
+               pol_idx = soln_group_iter % pol_index
+            end if
+         end if
+
+         call ModEM_hdf5_open_dataset(loc_id, 'nx', nx_dset_id)
+         call ModEM_HDF5_get_dataspace(nx_dset_id, nx_dspace_id)
+         call ModEM_hdf5_get_dataspace_size(nx_dspace_id, nx)
+
+         call ModEM_hdf5_open_dataset(loc_id, 'nxp1', nxp1_dset_id)
+         call ModEM_HDF5_get_dataspace(nxp1_dset_id, nxp1_dspace_id)
+         call ModEM_hdf5_get_dataspace_size(nxp1_dspace_id, nxp1)
+
+         call ModEM_hdf5_open_dataset(loc_id, 'ny', ny_dset_id)
+         call ModEM_HDF5_get_dataspace(ny_dset_id, ny_dspace_id)
+         call ModEM_hdf5_get_dataspace_size(ny_dspace_id, ny)
+
+         call ModEM_hdf5_open_dataset(loc_id, 'nyp1', nyp1_dset_id)
+         call ModEM_HDF5_get_dataspace(nyp1_dset_id, nyp1_dspace_id)
+         call ModEM_hdf5_get_dataspace_size(nyp1_dspace_id, nyp1)
+
+         call ModEM_hdf5_open_dataset(loc_id, 'nz', nz_dset_id)
+         call ModEM_HDF5_get_dataspace(nz_dset_id, nz_dspace_id)
+         call ModEM_hdf5_get_dataspace_size(nz_dspace_id, nz)
+
+         call ModEM_hdf5_open_dataset(loc_id, 'nzp1', nzp1_dset_id)
+         call ModEM_HDF5_get_dataspace(nzp1_dset_id, nzp1_dspace_id)
+         call ModEM_hdf5_get_dataspace_size(nzp1_dspace_id, nzp1)
+
+         call ModEM_HDF5_close_dataspace(nx_dspace_id)
+         call ModEM_HDF5_close_dataspace(nxp1_dspace_id)
+         call ModEM_HDF5_close_dataspace(ny_dspace_id)
+         call ModEM_HDF5_close_dataspace(nyp1_dspace_id)
+         call ModEM_HDF5_close_dataspace(nz_dspace_id)
+         call ModEM_HDF5_close_dataspace(nzp1_dspace_id)
+
+         call ModEM_HDF5_close_dataset(nx_dset_id)
+         call ModEM_HDF5_close_dataset(nxp1_dset_id)
+         call ModEM_HDF5_close_dataset(ny_dset_id)
+         call ModEM_HDF5_close_dataset(nyp1_dset_id)
+         call ModEM_HDF5_close_dataset(nz_dset_id)
+         call ModEM_HDF5_close_dataset(nzp1_dset_id)
+
+         ! Open the group then read the x, y, and z arrays from it
+         call ModEM_HDF5_open_group(loc_id, trim(f_name), group_id)
+
+         ! We write out the x, y and z arryas as two seperate arrays. HDF5 did not have
+         ! a complex datatype until HDF5v2, so this will give us some better compatiability.
+         ! 
+         ! Too read in the arrays, we will need to tell HDF5 the memory layout of our array,
+         ! This is dims_mem. Creating an HDF5 dataspace from this, we can pass it to
+         ! ModEM_HDF5_read_dataset_complex_real, which will atomatically read the two
+         ! in file arrays into memory appropriately.
+
+         !
+         ! Read x_real and x_imag
+         !
+         dims_mem = [2_HSIZE_T, nx, nyp1, nzp1]
+         call ModEM_HDF5_create_dataspace(size(dims_mem), dims_mem, x_mem_space_id)
+         call ModEM_HDF5_open_dataset(group_id, 'x_real', x_real_dset_id)
+         call ModEM_HDF5_get_dataspace(x_real_dset_id, x_real_dspace_id)
+         call ModEM_HDF5_open_dataset(group_id, 'x_imag', x_imag_dset_id)
+
+         call ModEM_HDF5_read_dataset_complex_real(x_real_dset_id, x_imag_dset_id, this_soln % pol(pol_idx) % x, x_mem_space_id, x_real_dspace_id)
+
+         call ModEM_HDF5_close_dataset(x_real_dset_id)
+         call ModEM_HDF5_close_dataset(x_imag_dset_id)
+         call ModEM_HDF5_close_dataspace(x_real_dspace_id)
+         call ModEM_HDF5_close_dataspace(x_mem_space_id)
+
+         !
+         ! Read y_real and y_imag
+         !
+         dims_mem = [2_HSIZE_T, nxp1, ny, nzp1]
+         call ModEM_HDF5_create_dataspace(size(dims_mem), dims_mem, y_mem_space_id)
+         call ModEM_HDF5_open_dataset(group_id, 'y_real', y_real_dset_id)
+         call ModEM_HDF5_get_dataspace(y_real_dset_id, y_real_dspace_id)
+         call ModEM_HDF5_open_dataset(group_id, 'y_imag', y_imag_dset_id)
+
+         call ModEM_HDF5_read_dataset_complex_real(y_real_dset_id, y_imag_dset_id, this_soln % pol(pol_idx) % y, y_mem_space_id, y_real_dspace_id)
+
+         call ModEM_HDF5_close_dataset(y_real_dset_id)
+         call ModEM_HDF5_close_dataset(y_imag_dset_id)
+         call ModEM_HDF5_close_dataspace(y_real_dspace_id)
+         call ModEM_HDF5_close_dataspace(y_mem_space_id)
+
+         !
+         ! Read z_real and z_imag
+         !
+         dims_mem = [2_HSIZE_T, nxp1, nyp1, nz]
+         call ModEM_HDF5_create_dataspace(size(dims_mem), dims_mem, z_mem_space_id)
+         call ModEM_HDF5_open_dataset(group_id, 'z_real', z_real_dset_id)
+         call ModEM_HDF5_get_dataspace(z_real_dset_id, z_real_dspace_id)
+         call ModEM_HDF5_open_dataset(group_id, 'z_imag', z_imag_dset_id)
+
+         call ModEM_HDF5_read_dataset_complex_real(z_real_dset_id, z_imag_dset_id, this_soln % pol(pol_idx) % z, z_mem_space_id, z_real_dspace_id)
+
+         call ModEM_HDF5_close_dataset(z_real_dset_id)
+         call ModEM_HDF5_close_dataset(z_imag_dset_id)
+         call ModEM_HDF5_close_dataspace(z_real_dspace_id)
+         call ModEM_HDF5_close_dataspace(z_mem_space_id)
+
+         call ModEM_HDF5_close_group(group_id)
+
+         ! Return value - 0 - continues to the next iteration, 1 stops
+         ! see H5Literate_f documentation.
+         read_solnVector_HDF5_group_callback = 0
+
+     end function read_solnVector_HDF5_group_callback
+
+#endif
+
+     !**********************************************************************
+     function does_esoln_file_exist(e, prefix, pol_index, ftype) result(file_exists)
+
+         implicit none
+
+         type (solnVector_t), intent(in) :: e
+         character(len=*), intent(in) :: prefix
+         integer, optional, intent(in) :: pol_index
+         character (len=512) :: fname
+         character (len=10), intent(in), optional :: ftype
+         logical :: file_exists
+
+         character (len=10) :: ftype_lcl
+         integer :: pol_index_lcl
+
+         if (present(pol_index)) then
+             pol_index_lcl = pol_index
+         else
+             pol_index_lcl = 1
+         end if
+
+         if (present(ftype)) then
+             ftype_lcl = ftype
+         else
+             ftype_lcl = 'binary'
+         end if
+
          if (.not. e % allocated) then
              write(0,*) "ERROR: solnVector_t (argument e) msut be allocated before calling does_esoln_file_eixst"
              write(0,*) "ERROR: Allocate it by calling `create_solnVector` first"
              call ModEM_abort()
          end if
 
-         fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(pol_index_lcl)))
+         if (ftype == 'binary' .or. ftype == 'ascii') then
+             fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(pol_index_lcl)), '.cvec')
+         else if (ftype == 'HDF5') then
+             fname = construct_esoln_fname(prefix, e % tx, trim(e % pol_name(pol_index_lcl)), '.h5')
+         end if
+
          inquire(file=trim(fname), exist=file_exists)
 
      end function does_esoln_file_exist
 
      !**********************************************************************
-     function construct_esoln_fname(prefix, iTx, pol_name) result(fname)
+     function construct_esoln_fname(prefix, iTx, pol_name, ext) result(fname)
 
        implicit none
 
        character(len=*), intent(in) :: prefix
        integer, intent(in) :: iTx
        character(len=*), intent(in) :: pol_name
+       character(len=*), intent(in) :: ext ! File extension
        character(len=512)  :: fname
 
-       write(fname, '(A, A, I4.4, A, A, A)') trim(prefix), '.iTx.', iTx, '.', trim(pol_name), '.cvec'
+       write(fname, '(A, A, I4.4, A, A, A)') trim(prefix), '.iTx.', iTx, '.', trim(pol_name), trim(ext)
 
      end function construct_esoln_fname
 
@@ -1360,7 +2094,7 @@ contains
     type(rhsVectorMTX_t), intent(inout)     :: bAll
     real (kind=prec), intent(in), optional  :: eps
 
-    !  local variables
+    !  local variablesOh 
     integer                           :: j
 
     do j = 1,bAll%nTx

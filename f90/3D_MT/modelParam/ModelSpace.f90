@@ -165,6 +165,48 @@ interface
     end subroutine writeVec_modelParam
 end interface
 
+#ifdef HDF5
+interface
+    module subroutine write_geometry_hdf5(loc_id, grid)
+        implicit none
+        integer(kind=HID_T), intent(in)      :: loc_id 
+        type(grid_t), intent(in)	     :: grid
+    end subroutine write_geometry_hdf5
+
+    module subroutine read_geometry_hdf5(loc_id, grid, nzAir)
+        implicit none
+        integer (kind=HID_T), intent(in) :: loc_id
+        type (grid_t), intent(inout) :: grid
+        integer, intent(in), optional :: nzAir
+    end subroutine read_geometry_hdf5
+
+    module subroutine write_geometry_modelParam_hdf5(loc_id, modelParam)
+        implicit none
+        integer(kind=HID_T), intent(in)      :: loc_id
+        type(modelParam_t), intent(in)	     :: modelParam
+    end subroutine write_geometry_modelParam_hdf5
+
+    module subroutine write_gridSpacing_hdf5(loc_id, grid)
+        implicit none
+        integer(kind=HID_T), intent(in)      :: loc_id 
+        type(grid_t), intent(in)	     :: grid
+    end subroutine write_gridSpacing_hdf5
+
+    module subroutine read_gridSpacing_hdf5(file_id, grid)
+        implicit none
+        integer(kind=HID_T), intent(in)      :: file_id
+        type(grid_t), intent(inout)	     :: grid
+    end subroutine read_gridSpacing_hdf5
+
+
+    module subroutine write_sigma_hdf5(file_id, m, dimension_location, var_name)
+        integer (kind=HID_T), intent(in) :: file_id
+        type (modelParam_t), intent(in) :: m
+        integer (kind=HID_T), optional :: dimension_location
+        character (len=*), optional :: var_name
+    end subroutine write_sigma_hdf5
+end interface
+#endif
 ! definitions for CmSqrt: must be consistent with the include file below
 
 #include "modelCov/RecursiveAR.hd"
