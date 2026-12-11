@@ -67,6 +67,20 @@ module subroutine write_modelParam_hdf5(m,cfile,comment)
 
 end subroutine write_modelParam_hdf5
 
+module subroutine write_geometry_modelParam_hdf5(loc_id, modelParam) 
+
+    implicit none
+
+    integer (kind=HID_T), intent(in) :: loc_id
+    type (modelParam_t), intent(in) :: modelParam
+
+    type (grid_t), pointer :: grid
+
+    grid => modelParam % grid
+    call write_geometry_hdf5(loc_id, grid)
+
+end subroutine write_geometry_modelParam_hdf5
+
 module subroutine write_geometry_hdf5(loc_id, grid)
 
     integer(kind=HID_T), intent(in)      :: loc_id
@@ -148,9 +162,9 @@ module subroutine write_geometry_hdf5(loc_id, grid)
 
 end subroutine write_geometry_hdf5
 
-module subroutine write_gridSpacing_hdf5(file_id, grid)
+module subroutine write_gridSpacing_hdf5(loc_id, grid)
 
-    integer(kind=HID_T), intent(in)       :: file_id
+    integer(kind=HID_T), intent(in)       :: loc_id
     type(grid_t), intent(in)	          :: grid
 
     ! local variables
@@ -158,12 +172,12 @@ module subroutine write_gridSpacing_hdf5(file_id, grid)
     integer (kind=HID_T) :: dx_dset_id, dy_dset_id, dz_dset_id
     integer (kind=HID_T) :: dx_dspace_id, dy_dspace_id, dz_dspace_id
 
-    call ModEM_HDF5_create_group(file_id, "GridSpacing", grid_spacing_group_id)
+    call ModEM_HDF5_create_group(loc_id, "GridSpacing", grid_spacing_group_id)
     ! Dx
     call ModEM_HDF5_create_dataspace(rank(grid % dx), (/size(grid % dx, kind=HSIZE_T)/), dx_dspace_id)
     call ModEM_HDF5_create_dataset(grid_spacing_group_id, 'Dx', H5T_NATIVE_DOUBLE, dx_dspace_id, dx_dset_id)
     call ModEM_HDF5_write_dataset(dx_dset_id, grid % dx)
-    call ModEM_HDF5_attach_dim(file_id, 'nx', dx_dset_id, 1)
+    call ModEM_HDF5_attach_dim(loc_id, 'nx', dx_dset_id, 1)
 
     call ModEM_HDF5_close_dataset(dx_dset_id)
     call ModEM_HDF5_close_dataspace(dx_dspace_id)
@@ -172,7 +186,7 @@ module subroutine write_gridSpacing_hdf5(file_id, grid)
     call ModEM_HDF5_create_dataspace(rank(grid % dy), (/size(grid % dy, kind=HSIZE_T)/), dy_dspace_id)
     call ModEM_HDF5_create_dataset(grid_spacing_group_id, 'Dy', H5T_NATIVE_DOUBLE, dy_dspace_id, dy_dset_id)
     call ModEM_HDF5_write_dataset(dy_dset_id, grid % dy)
-    call ModEM_HDF5_attach_dim(file_id, 'ny', dy_dset_id, 1)
+    call ModEM_HDF5_attach_dim(loc_id, 'ny', dy_dset_id, 1)
 
     call ModEM_HDF5_close_dataset(dy_dset_id)
     call ModEM_HDF5_close_dataspace(dy_dspace_id)
@@ -181,7 +195,7 @@ module subroutine write_gridSpacing_hdf5(file_id, grid)
     call ModEM_HDF5_create_dataspace(rank(grid % dz), (/size(grid % dz, kind=HSIZE_T)/), dz_dspace_id)
     call ModEM_HDF5_create_dataset(grid_spacing_group_id, 'Dz', H5T_NATIVE_DOUBLE, dz_dspace_id, dz_dset_id)
     call ModEM_HDF5_write_dataset(dz_dset_id, grid % dz)
-    call ModEM_HDF5_attach_dim(file_id, 'nz', dz_dset_id, 1)
+    call ModEM_HDF5_attach_dim(loc_id, 'nz', dz_dset_id, 1)
 
     call ModEM_HDF5_close_dataset(dz_dset_id)
     call ModEM_HDF5_close_dataspace(dz_dspace_id)

@@ -1066,14 +1066,15 @@ contains
 
          ! Get info about the location, to see if it is a group or not...
          call h5oget_info_by_name_f(loc_id, trim(f_name), oinfo, hdferr)
-
+         ! Skip this item if it is not a group
          if (oinfo % type /= H5O_TYPE_GROUP_F) then
-            read_solnVector_group_func = 0
+            read_solnVector_HDF5_group_callback = 0
             return
          end if
 
+         ! Skip this group if it does not start with 'iTx.'
          if (index(f_name, 'iTx.') /= 1) then
-            read_solnVector_group_func = 0
+            read_solnVector_HDF5_group_callback = 0
             return
          end if
 
@@ -1202,7 +1203,7 @@ contains
 
          ! Return value - 0 - continues to the next iteration, 1 stops
          ! see H5Literate_f documentation.
-         read_solnVector_group_func = 0
+         read_solnVector_HDF5_group_callback = 0
 
      end function read_solnVector_HDF5_group_callback
 
