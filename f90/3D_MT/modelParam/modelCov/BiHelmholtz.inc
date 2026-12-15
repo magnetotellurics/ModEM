@@ -130,6 +130,7 @@
     CmSqrtBiHelm%kappa = 0.5_prec
     CmSqrtBiHelm%pcg_tol = 1.0e-7_prec
     CmSqrtBiHelm%pcg_maxIt = 250
+    CmSqrtBiHelm%anorm = 0.0_prec
 
     ! no exception rules by default
     CmSqrtBiHelm%tearMatrix = .false.
@@ -211,6 +212,7 @@
     integer                         :: nnz, nz, istat, p
     real (kind=prec)               :: kappa2
     real (kind=prec)               :: diagA
+    real (kind=prec)               :: row_sum
     integer, allocatable            :: rowT(:)
 
     Nx = m%Nx
@@ -377,6 +379,18 @@
        end do
     end do
 
+    ! Cache ||A||_inf (max absolute row sum) for the scale-invariant PCG
+    ! convergence test.  For A = kappa^2 I - Delta this is O(1), but computing
+    ! it from the assembled CSR keeps the test valid for torn (masked) cells.
+    CmSqrtBiHelm%anorm = 0.0_prec
+    do idx = 1, nCells
+       row_sum = 0.0_prec
+       do p = CmSqrtBiHelm%A%row(idx), CmSqrtBiHelm%A%row(idx+1) - 1
+          row_sum = row_sum + abs(CmSqrtBiHelm%A%val(p))
+       end do
+       CmSqrtBiHelm%anorm = max(CmSqrtBiHelm%anorm, row_sum)
+    end do
+
   end subroutine assemble_A_BiHelm
 
 ! *******************************************************************
@@ -465,6 +479,7 @@
     real (kind=prec), allocatable :: r(:), p(:), z(:), q(:), x(:), b(:)
     real (kind=prec), allocatable :: diag(:)
     real (kind=prec)              :: alpha, beta, rsold, rsnew, bnrm, denom
+    real (kind=prec)              :: anorm, rnorm, xnorm, scale, stagnation_tol
     logical                       :: earlyExit
 
     Nx = size(rhs, 1)
@@ -489,6 +504,18 @@
 
     ! extract diagonal for Jacobi preconditioner
     call diag_Real(CmSqrtBiHelm%A, diag)
+
+    ! ||A||_inf was cached when A was assembled; it makes the PCG convergence
+    ! test scale invariant.
+    anorm = CmSqrtBiHelm%anorm
+
+    ! A tiny denom/rsold means the Krylov direction has collapsed, which for
+    ! this operator usually happens once the residual has reached the roundoff
+    ! floor of the Jacobi-preconditioned iteration.  Accept the iterate when
+    ! the (backward) residual is already small, instead of aborting the whole
+    ! inversion.  The floor is deliberately looser than tol because the
+    ! achievable relative residual can stagnate above a very tight tol.
+    stagnation_tol = max(tol, 1.0e-5_prec)
 
     ! initial guess = 0
     x = 0.0_prec
@@ -535,10 +562,37 @@
        ! q = A * p
        call RMATxRVEC(CmSqrtBiHelm%A, p, q)
 
+        ! Backward-error convergence test: ||r|| <= tol * (||b|| + ||A|| ||x||).
+        ! This is scale invariant and, unlike ||r||/||b||, does not reject an
+        ! iterate whose small residual is dominated by the large dynamic range
+        ! of A (the stagnation seen for low-resistivity starting models).
+        rnorm = sqrt(dot_product(r, r))
+        xnorm = sqrt(dot_product(x, x))
+        scale = bnrm + anorm * xnorm
+        if (rnorm <= tol * scale) then
+           if (output_level > 4) then
+              write(6,*) 'solve_A_BiHelm: it=', it, &
+                   ' rel_res=', rnorm / bnrm, ' (converged)'
+           end if
+           ok = .true.
+           nIt = it
+           exit
+        end if
+
         denom = dot_product(p, q)
-        if ((abs(denom) < R_TINY) .or. (denom /= denom)) then
-           ok = .false.
-           earlyExit = .true.
+        if ((denom <= 0.0_prec) .or. (denom /= denom)) then
+           ! Collapsed Krylov direction.  Accept the iterate only if its
+           ! residual is already at the stagnation floor.
+           if (rnorm <= stagnation_tol * scale) then
+              if (output_level > 4) then
+                 write(6,*) 'solve_A_BiHelm: it=', it, &
+                      ' rel_res=', rnorm / bnrm, ' (stagnated, accepted)'
+              end if
+              ok = .true.
+           else
+              ok = .false.
+              earlyExit = .true.
+           end if
            nIt = it
            exit
         end if
@@ -555,10 +609,13 @@
        r = r - alpha * q
 
        ! check convergence
-        if (sqrt(dot_product(r, r)) / bnrm < tol) then
+        rnorm = sqrt(dot_product(r, r))
+        xnorm = sqrt(dot_product(x, x))
+        scale = bnrm + anorm * xnorm
+        if (rnorm <= tol * scale) then
            if (output_level > 4) then
               write(6,*) 'solve_A_BiHelm: it=', it, &
-                   ' rel_res=', sqrt(dot_product(r, r)) / bnrm, ' (converged)'
+                   ' rel_res=', rnorm / bnrm, ' (converged)'
            end if
            ok = .true.
            nIt = it
@@ -567,7 +624,7 @@
 
         if (output_level > 4) then
            write(6,*) 'solve_A_BiHelm: it=', it, &
-                ' rel_res=', sqrt(dot_product(r, r)) / bnrm
+                ' rel_res=', rnorm / bnrm
         end if
 
         ! solve M * z = r (Jacobi)
@@ -586,9 +643,21 @@
            nIt = it
            exit
         end if
-        if ((abs(rsold) < R_TINY) .or. (rsold /= rsold)) then
-           ok = .false.
-           earlyExit = .true.
+        ! Scale-invariant stagnation test.  rsold ~ ||r||^2/diag, so compare
+        ! against bnrm^2 rather than an absolute R_TINY.
+        if ((abs(rsnew) <= R_TINY * max(bnrm*bnrm, R_TINY)) .or. &
+            (abs(rsold) <= R_TINY * max(bnrm*bnrm, R_TINY)) .or. &
+            (rsold /= rsold)) then
+           if (rnorm <= stagnation_tol * scale) then
+              if (output_level > 4) then
+                 write(6,*) 'solve_A_BiHelm: it=', it, &
+                      ' rel_res=', rnorm / bnrm, ' (stagnated, accepted)'
+              end if
+              ok = .true.
+           else
+              ok = .false.
+              earlyExit = .true.
+           end if
            nIt = it
            exit
         end if

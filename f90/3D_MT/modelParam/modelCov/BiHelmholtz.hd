@@ -26,6 +26,10 @@
     ! sparse operator A = kappa^2 I - Delta (CSR format)
     type (spMatCSR_Real)                             :: A
 
+    ! infinity norm of A (max absolute row sum), cached for the PCG
+    ! scale-invariant convergence test
+    real (kind=prec)                          :: anorm
+
     ! an integer array that defines regions for smoothing and scaling purposes
     type (iscalar)                                    :: mask
 
