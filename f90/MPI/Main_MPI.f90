@@ -1512,8 +1512,10 @@ Subroutine Master_job_Jmult(mHat,m,d,eAll,comm)
      do iper=1,nTx
          d1 = d%d(iper)
          d2 = d%d(iper)
-         call Lmult(eAll_out%solns(iper)  ,m,eAll_out%solns(iper),d1)
-         call Qmult(eAll_out%solns(iper)  ,m,mHat,d2)
+         ! L and Q are linearized about the background field (eAll_temp), as in
+         ! the serial Jmult_TX: Lmult(e0, m, e, d), Qmult(e0, m, mHat, d)
+         call Lmult(eAll_temp%solns(iper)  ,m,eAll_out%solns(iper),d1)
+         call Qmult(eAll_temp%solns(iper)  ,m,mHat,d2)
          call linComb_dataVector(ONE,d1,ONE,d2,d%d(iper))
      end do
 
