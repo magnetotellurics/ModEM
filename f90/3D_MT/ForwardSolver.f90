@@ -149,30 +149,43 @@ subroutine pack_BC_from_file(grid,bAll,nTx_nPol)
 end subroutine pack_BC_from_file
 
 !**********************************************************************
-subroutine unpack_BC_from_file(bAll)
+subroutine unpack_BC_from_file(grid,bAll)
   ! The boundary conditions are sent around through the MPI messaging
   ! using the linear BC_from_file array (defined in nestedEM). Here,
   ! we unpack this back into a bAll structure to use for specific
   ! iTx and iMode combination. This is needed to enable flexibility
   ! in the number of modes between transmitters... which is otherwise
   ! eliminated by storing the BCs in an array. [AK 2/24/2023]
+  ! bAll is created here (on grid, one rhsVector per transmitter, BC only)
+  ! if the caller has not created it: no caller did on the nested-BC path,
+  ! nor on the MPI workers, which then failed in initSolver. [AK 12/25/2026]
 
+  type(grid_t), intent(in), target           :: grid
   type(rhsVectorMTX_t), intent(inout)        :: bAll
 
   ! local
   integer           :: iTx,iMode,counter
 
     if (.not. BC_from_file_Initialized) then
-       call warning('BC_from_file not initialized: cannot create bAll in ForwardSolver')
-    else if (.not. bAll%allocated) then
-       call warning('bAll needs to be allocated before calling unpack_BC_from_file in ForwardSolver')
+       call errStop('BC_from_file not initialized: cannot create bAll in ForwardSolver')
     end if
+
+    call create_rhsVectorMTX(size(txDict),bAll)
+    do iTx = 1,bAll%nTx
+       if (.not. bAll%combs(iTx)%allocated) then
+          bAll%combs(iTx)%nonzero_Source = .false.
+          bAll%combs(iTx)%sparse_Source = .false.
+          bAll%combs(iTx)%nonzero_BC = .true.
+          call create_rhsVector(grid,iTx,bAll%combs(iTx))
+       end if
+    end do
 
     counter=0
     do iTx = 1,bAll%nTx
        do iMode = 1,bAll%combs(iTx)%nPol
          counter=counter+1
          bAll%combs(iTx)%b(iMode)%bc = BC_from_file(counter)
+         bAll%combs(iTx)%b(iMode)%allocated = .true.
        end do
     end do
 

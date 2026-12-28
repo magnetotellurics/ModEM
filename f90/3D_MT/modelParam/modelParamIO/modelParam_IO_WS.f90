@@ -109,6 +109,11 @@ contains
           grid%rotdeg = 0.0
       end if
 
+      ! update_airlayers ran setup_grid above, before the origin was known:
+      ! redo it, so that xEdge, yEdge, xCenter, ... include the origin.
+      ! (Previously only copies of this grid made by copy_grid had them.)
+      call setup_grid(grid)
+
       close(ioPrm)
 
 	  ! Finally create the model parameter

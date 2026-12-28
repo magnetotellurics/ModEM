@@ -208,6 +208,10 @@ contains
         grid%rotdeg = 0.0
     end if
 
+    ! set up the grid geometry (edges, centres, ...) with the origin; this
+    ! was missing, so only copies of this grid made by copy_grid had them
+    call setup_grid(grid)
+
     CLOSE(fidRM)
 
     GOTO 9999

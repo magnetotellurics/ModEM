@@ -92,7 +92,7 @@ program Mod3DMT
             call RECV_nTx_nPol
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
       end if    
     end if
     ! No interpolation, just fetch the boundary conditions from a RHS file
@@ -106,7 +106,7 @@ program Mod3DMT
             call RECV_nTx_nPol
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
         end if
     end if
     ! No interpolation, just fetch the boundary conditions from a RHS file
@@ -121,7 +121,7 @@ program Mod3DMT
             call RECV_nTx_nPol
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
         end if
     end if
 #else
@@ -130,7 +130,7 @@ program Mod3DMT
             nestedEM_initialized = .false.
             call read_solnVectorMTX(Larg_Grid,eAll_larg,solverParams%E0fileName)
             call interpolate_BC_from_E_soln(eAll_larg,Larg_Grid,grid,nTx_nPol)
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
             nestedEM_initialized = .true.
     end if
     if (BC_FROM_RHS_FILE) then
