@@ -1168,12 +1168,12 @@ Contains
 
       integer, intent(in) :: nl_fid
 
-      write(nl_fid, *) "&settings"
-      write(nl_fid, *) "    ! 'output_level' below overrides -V passed in on the command line"
-      write(nl_fid, *) "    output_level = 'regular'"
-      write(nl_fid, *) "    ! covariance_type: 'AR' (default) | 'H1' (Bi-Helmholtz). (Note: namelist value is not currently applied; set CovType in the covariance file header.)"
-      write(nl_fid, *) "    covariance_type = 'AR'"
-      write(nl_fid, *) "/"
+      write(nl_fid, '(a)') "&settings"
+      write(nl_fid, '(a)') "    ! 'output_level' below overrides -V passed in on the command line"
+      write(nl_fid, '(a)') "    output_level = 'regular'"
+      write(nl_fid, '(a)') "    ! covariance_type: 'AR' (default) | 'H1' (Bi-Helmholtz). (Note: namelist value is not currently applied; set CovType in the covariance file header.)"
+      write(nl_fid, '(a)') "    covariance_type = 'AR'"
+      write(nl_fid, '(a)') "/"
 
   end subroutine gen_nml_section_settings
 
@@ -1240,15 +1240,15 @@ Contains
 
       integer :: nl_fid
 
-      write(nl_fid, *) '&forward'
-      write(nl_fid, *) '    SFF = .false.'
-      write(nl_fid, *) '    primary_model = "file"'
-      write(nl_fid, *) '    primary_model_file = "none"'
-      write(nl_fid, *) '    primary_field = "file"'
-      write(nl_fid, *) '    primary_field_file = "none"'
-      write(nl_fid, *) '    esoln_output = "none"'
-      write(nl_fid, *) '    external_source_file = "none"'
-      write(nl_fid, *) '/'
+      write(nl_fid, '(a)') '&forward'
+      write(nl_fid, '(a)') '    SFF = .false.'
+      write(nl_fid, '(a)') '    primary_model = "file"'
+      write(nl_fid, '(a)') '    primary_model_file = "none"'
+      write(nl_fid, '(a)') '    primary_field = "file"'
+      write(nl_fid, '(a)') '    primary_field_file = "none"'
+      write(nl_fid, '(a)') '    esoln_output = "none"'
+      write(nl_fid, '(a)') '    external_source_file = "none"'
+      write(nl_fid, '(a)') '/'
 
   end subroutine gen_nml_section_forward
 
@@ -1310,15 +1310,15 @@ Contains
 
       integer, intent(in) :: nl_fid
 
-      write(nl_fid, *) "&io"
-      write(nl_fid, *) "    data_input_format = 'ASCII'"
-      write(nl_fid, *) "    data_output_format = 'ASCII'"
-      write(nl_fid, *) "    model_input_format = 'WS'"
-      write(nl_fid, *) "    model_output_format = 'WS'"
-      write(nl_fid, *) "    efield_input_format = 'binary' ! Not yet implemented"
-      write(nl_fid, *) "    efield_output_format = 'binary' ! Not yet implemented"
-      write(nl_fid, *) "    jacobian_output_format = 'binary' ! Not yet implemented"
-      write(nl_fid, *) "/"
+      write(nl_fid, '(a)') "&io"
+      write(nl_fid, '(a)') "    data_input_format = 'ASCII'"
+      write(nl_fid, '(a)') "    data_output_format = 'ASCII'"
+      write(nl_fid, '(a)') "    model_input_format = 'WS'"
+      write(nl_fid, '(a)') "    model_output_format = 'WS'"
+      write(nl_fid, '(a)') "    efield_input_format = 'binary' ! Not yet implemented"
+      write(nl_fid, '(a)') "    efield_output_format = 'binary' ! Not yet implemented"
+      write(nl_fid, '(a)') "    jacobian_output_format = 'binary' ! Not yet implemented"
+      write(nl_fid, '(a)') "/"
 
   end subroutine gen_nml_section_io
 
@@ -1370,11 +1370,11 @@ Contains
 
       integer :: nl_fid
 
-      write(nl_fid, *) '&spherical_mt'
-      write(nl_fid, *) '    fake_grid = .false.'
-      write(nl_fid, *) '    fake_center_latlon = 0.0d0, 90.0d0'
-      write(nl_fid, *) '    fake_data_orientation = .true.'
-      write(nl_fid, *) '/'
+      write(nl_fid, '(a)') '&spherical_mt'
+      write(nl_fid, '(a)') '    fake_grid = .false.'
+      write(nl_fid, '(a)') '    fake_center_latlon = 0.0d0, 90.0d0'
+      write(nl_fid, '(a)') '    fake_data_orientation = .true.'
+      write(nl_fid, '(a)') '/'
 
   end subroutine gen_nml_section_spherical_mt
 
