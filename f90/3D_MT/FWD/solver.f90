@@ -436,6 +436,9 @@ subroutine BICG(b,x,BICGiter)
   converged = .false.
   maxiter = BICGiter%maxit
   imin = 0
+  ! the best iterate so far: the initial guess, until an iteration improves on it
+  ! (without this, a solve that never improves returned x = 0)
+  xmin = x
   RHO = C_ONE
   OMEGA = C_ONE
   RT = R ! use the overloaded =
@@ -526,8 +529,9 @@ subroutine BICG(b,x,BICGiter)
       ! the bicg will return the 'best' (smallest residual) iteration
       x = xmin; !comment this line
       BICGiter%niter=BICGiter%maxit
-      BICGiter%rerr(BICGiter%maxit) = BICGiter%rerr(imin) ! and this line
-      write(6,*) 'not converged, using smallest residual: ',BICGiter%rerr(imin)
+      ! rnormin/bnorm: rerr(imin) would read rerr(0) when imin = 0 (no improvement)
+      BICGiter%rerr(BICGiter%maxit) = rnormin/bnorm ! and this line
+      write(6,*) 'not converged, using smallest residual: ',rnormin/bnorm
       ! to use the last iteration result instead of the 'best' 
   end if
   Call deall(xhalf)
