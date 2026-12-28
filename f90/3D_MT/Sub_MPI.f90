@@ -418,8 +418,8 @@ end subroutine create_boundary_param_place_holder
      size1=size(cb%xZMax) ! xZMax
      call MPI_Unpack(e_para_vec, Nbytes, index, cb%xZMax(1,1),size1, MPI_DOUBLE_COMPLEX,MPI_COMM_WORLD, ierr) 
     
-     size1=size(cb%yZMax) !yZMax
-     call MPI_Unpack(e_para_vec, Nbytes, index, cb%xZMax(1,1),size1, MPI_DOUBLE_COMPLEX,MPI_COMM_WORLD, ierr)          
+     size1=size(cb%yZMax) !yZMax (it was unpacked into xZMax by mistake)
+     call MPI_Unpack(e_para_vec, Nbytes, index, cb%yZMax(1,1),size1, MPI_DOUBLE_COMPLEX,MPI_COMM_WORLD, ierr)
      
      
      

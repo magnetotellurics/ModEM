@@ -772,6 +772,10 @@ end subroutine unpack_BC_from_file
                     write (*,'(a12,a29,a12,i4,a15,i2)') node_info, 'Setting the BC from RHS or E-field file ', &
                         ' for period ',iTx,' & mode # ',iMode
                     BC = bAll%combs(iTx)%b(iMode)%bc
+                    ! start the solver from zero, as ComputeBC sets the start below: an MPI
+                    ! worker's e0 still holds its previous task's solution, which made MPI
+                    ! differ from serial within the solver tolerance and depend on the task order
+                    call zero(e0%pol(j))
 
                 elseif (COMPUTE_BC) then
                     ! For e0 and b0, use the same fake polarization index j for MPI modeling context
