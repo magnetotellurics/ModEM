@@ -707,6 +707,10 @@ end subroutine unpack_BC_from_file
     ! (1) Boundary condition for MT isn't zeros while CSEM is zeros
     ! (2) CSEM has a source term while that of MT is zeros
     ! Initialize the RHS vector; should we always clean it up on input?
+    ! b0 is kept between calls (SensComp, Main_MPI): rebuild it for a new transmitter, so that
+    ! its layout (source, BC) follows this transmitter's mechanism and nothing is left over from
+    ! the previous transmitter (a TIDE transmitter without a .source file sets neither).
+    if (b0%allocated .and. (b0%tx /= iTx)) call deall_rhsVector(b0)
     if (.not. b0%allocated) then
       select case (txDict(iTx)%Tx_type)
       case ('CSEM','SFF')
