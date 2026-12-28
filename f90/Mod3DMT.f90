@@ -107,6 +107,12 @@ program Mod3DMT
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
             call unpack_BC_from_file(grid,bAll)
+            ! -A S solves with the whole RHS of the file (Master_job_Stest), not
+            ! only its boundary values: the workers read the file themselves
+            if (cUserDef%job == TEST_ADJ .and. trim(cUserDef%option) == 'S') then
+                call deall_rhsVectorMTX(bAll)
+                call read_rhsVectorMTX(grid,bAll,cUserDef%rFile_EMrhs)
+            end if
         end if
     end if
     ! No interpolation, just fetch the boundary conditions from a RHS file
