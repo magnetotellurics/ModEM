@@ -1073,6 +1073,7 @@ Contains
      namelist /settings/ output_level, covariance_type
 
      output_level = 'regular'
+     covariance_type = 'AR'
      CovType_int = ctrl % CovType
 
      read(nl_fid, nml=settings, iostat=iostat, iomsg=iomsg)
@@ -1170,8 +1171,8 @@ Contains
       write(nl_fid, *) "&settings"
       write(nl_fid, *) "    ! 'output_level' below overrides -V passed in on the command line"
       write(nl_fid, *) "    output_level = 'regular'"
-      write(nl_fid, *) "    ! CovType: 1 = AR (default), 2 = H2 (Bi-Helmholtz). (Note: namelist value is not currently applied; set CovType in the covariance file header.)"
-      write(nl_fid, *) "    CovType = 1"
+      write(nl_fid, *) "    ! covariance_type: 'AR' (default) | 'H1' (Bi-Helmholtz). (Note: namelist value is not currently applied; set CovType in the covariance file header.)"
+      write(nl_fid, *) "    covariance_type = 'AR'"
       write(nl_fid, *) "/"
 
   end subroutine gen_nml_section_settings
@@ -1292,7 +1293,7 @@ Contains
         call ModEM_abort()
      end if
 
-     write(0,*) "Optional namelist section '&forward' was read!"
+     write(0,*) "Optional namelist section '&io' was read!"
      ctrl % data_input_format = data_input_format
      ctrl % data_output_format = data_output_format
      ctrl % model_input_format = model_input_format
