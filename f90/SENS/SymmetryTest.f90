@@ -219,9 +219,25 @@ Contains
    real(kind=prec)         :: r1,r2
    integer                 :: j,iTx
    logical                 :: Conj_case
+#ifdef MPI
+   real(kind=prec), allocatable :: r1all(:), r2all(:)
+#endif
 
    write(*,*) 'Symmetry test for operators S^{-1} and (S^{-1})^T'
 
+#ifdef MPI
+   ! the workers solve, one transmitter each (Master_job_Stest); every rank
+   ! has read b (bAll) from the RHS file
+   allocate(r1all(b%nTx), r2all(b%nTx))
+   call Master_job_Stest(m0, b%nTx, eAll, r1all, r2all)
+   do j = 1,b%nTx
+      write(*,'(a15,i4,a17)',advance='no') '... frequency #',j,' dot product #1: '
+      write(*,*) r1all(j),'[b^T S^{-1} b]'
+      write(*,'(a15,i4,a17)',advance='no') '... frequency #',j,' dot product #2: '
+      write(*,*) r2all(j),'[b^T (S^{-1})^T b]'
+   end do
+   deallocate(r1all, r2all)
+#else
    ! initialize
    call create(b%nTx,eAll)
    Conj_case = .false.
@@ -268,6 +284,7 @@ Contains
    call deall(eFwd)
    call deall(eAdj)
    call deall(comb)
+#endif
 
   end subroutine Stest
 

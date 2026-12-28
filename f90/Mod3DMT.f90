@@ -401,9 +401,9 @@ program Mod3DMT
         write(0,'(a20,g15.7)') '|d| using Jmult: ',dotProd(predData,predData)
 
      case (TEST_ADJ)
-#ifdef MPI
-       write(0,*) 'Adjoint symmetry tests are implemented to be run in serial only.'
-#else
+       ! under MPI the solves are parallel (the forward solves, Jmult and
+       ! JmultT through the master jobs; S^{-1} through Master_job_Stest); the
+       ! operators L, P and Q and the random generators run on the master
        select case (cUserDef%option)
            case('J')
                call Jtest(sigma0,dsigma,allData)
@@ -438,7 +438,6 @@ program Mod3DMT
            write(*,*) 'Writing the data file...'
            call write_dataVectorMTX(allData,cUserDef%wFile_Data)
        end if
-#endif
      case (GEN_NAMELIST)
          write(0,*) "Generating the optional namelist: '", trim(MODEM_NAMELIST), "' and quitting.."
          call generate_optional_nml()
