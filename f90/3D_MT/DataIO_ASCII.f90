@@ -343,10 +343,13 @@ Contains
 
                         ! For Phase only, now using radians but output degrees [LiuZhongyin 2017.05.27]
                         if (index(compid,'PHS')>0) then
+                            ! the phase in the file's convention: sign_in_file*phase, the
+                            ! internal phase being that of e^{+i omega t} (DataFunc); the file
+                            ! sign is -ISIGN when conjugate, ISIGN otherwise
                             if (conjugate) then
-                                value(icomp) = value(icomp)*R2D
+                                value(icomp) = -ISIGN*value(icomp)*R2D
                             else
-                                value(icomp) = -value(icomp)*R2D
+                                value(icomp) = ISIGN*value(icomp)*R2D
                             endif
                         end if
 			
@@ -974,10 +977,11 @@ Contains
 
             	! For Phase only, using radians but reading degrees [LiuZhongyin 2017.05.27]
             	if (index(compid,'PHS')>0) then
+                    ! back to the e^{+i omega t} phase: sign_in_file*phase (see the writer)
                     if (conjugate) then
-                	Zreal = Zreal*D2R
+                	Zreal = -ISIGN*Zreal*D2R
                     else
-                        Zreal = -Zreal*D2R
+                        Zreal = ISIGN*Zreal*D2R
                     endif
                     Zerr  = Zerr*D2R
                 end if
