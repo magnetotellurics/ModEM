@@ -802,10 +802,10 @@ Contains
               c2 =  dcmplx((MinusONE * PT(1,1) * dreal(Z(1)) + ISIGN*dimag(Z(1)))/ detX,R_ZERO)
              Call linComb_sparsevecc(L(3)%L(k),c1,L(4)%L(k),c2,L2)
              Call linComb_sparsevecc(L1,C_ONE,L2,C_ONE,L3)
-             !dy11
-             c1 =  dcmplx(R_ZERO,dreal(Z(4)) / detX)
+             !dy11 (d/dY: -ISIGN*i, PT = ISIGN*X^-1*Y and the functional is Re(c dZ))
+             c1 =  dcmplx(R_ZERO,-ISIGN*(dreal(Z(4)) / detX))
              !dy21
-             c2 = dcmplx(R_ZERO,MinusONE* dreal(Z(2)) / detX)
+             c2 = dcmplx(R_ZERO,-ISIGN*(MinusONE* dreal(Z(2)) / detX))
              Call linComb_sparsevecc(L(1)%L(k),c1,L(3)%L(k),c2,L1)
              Call linComb_sparsevecc(L3,C_ONE,L1,C_ONE,Lp11)
 
@@ -823,9 +823,9 @@ Contains
              Call linComb_sparsevecc(L1,C_ONE,L2,C_ONE,L3)
 
              !dy12
-             c1 =  dcmplx(R_ZERO, dreal(Z(4)) / detX)
+             c1 =  dcmplx(R_ZERO,-ISIGN*(dreal(Z(4)) / detX))
              !dy22
-             c2 = dcmplx(R_ZERO, MinusONE* dreal(Z(2))/ detX)
+             c2 = dcmplx(R_ZERO,-ISIGN*(MinusONE* dreal(Z(2))/ detX))
              Call linComb_sparsevecc(L(2)%L(k),c1,L(4)%L(k),c2,L1)
              Call linComb_sparsevecc(L3,C_ONE,L1,C_ONE,Lp12)
 
@@ -843,9 +843,9 @@ Contains
              Call linComb_sparsevecc(L1,C_ONE,L2,C_ONE,L3)
 
              !dy11
-             c1 =  dcmplx(R_ZERO, MinusONE*dreal(Z(3)) / detX)
+             c1 =  dcmplx(R_ZERO,-ISIGN*(MinusONE*dreal(Z(3)) / detX))
              !dy21
-             c2 = dcmplx(R_ZERO,  dreal(Z(1)) / detX)
+             c2 = dcmplx(R_ZERO,-ISIGN*(dreal(Z(1)) / detX))
              Call linComb_sparsevecc(L(1)%L(k),c1,L(3)%L(k),c2,L1)
              Call linComb_sparsevecc(L3,C_ONE,L1,C_ONE,Lp21)
 
@@ -864,9 +864,9 @@ Contains
              Call linComb_sparsevecc(L1,C_ONE,L2,C_ONE,L3)
 
              !dy12
-             c1 =  dcmplx(R_ZERO, MinusONE*dreal(Z(3)) / detX)
+             c1 =  dcmplx(R_ZERO,-ISIGN*(MinusONE*dreal(Z(3)) / detX))
              !dy22
-             c2 = dcmplx(R_ZERO,dreal(Z(1)) / detX)
+             c2 = dcmplx(R_ZERO,-ISIGN*(dreal(Z(1)) / detX))
              Call linComb_sparsevecc(L(2)%L(k),c1,L(4)%L(k),c2,L1)
              Call linComb_sparsevecc(L3,C_ONE,L1,C_ONE,Lp22)
 
