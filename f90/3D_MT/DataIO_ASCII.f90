@@ -354,10 +354,11 @@ Contains
                         write(ioDat, '(a1)', iostat=ios,advance='no') ' '
                         write(ioDat,'(a40,3f15.3)',iostat=ios,advance='no') trim(siteid),x(:)
                         ! 2022.09.07, Liu Zhongyin, add azimu while writing
-                            write(ioDat,'(a8,3es15.6,4f9.3)',iostat=ios) trim(compid),value(icomp),error(icomp), &
+                            ! two values, then the azimuths in the order of the header and the reader
+                            write(ioDat,'(a8,2es15.6,4f9.3)',iostat=ios) trim(compid),value(icomp),error(icomp), &
                             azimu%azimuth%Hx-fileInfo(iTxt,iDt)%geographic_orientation, &
-                            azimu%azimuth%Ex-fileInfo(iTxt,iDt)%geographic_orientation, &
                             azimu%azimuth%Hy-fileInfo(iTxt,iDt)%geographic_orientation, &
+                            azimu%azimuth%Ex-fileInfo(iTxt,iDt)%geographic_orientation, &
                             azimu%azimuth%Ey-fileInfo(iTxt,iDt)%geographic_orientation
                         countData = countData + 1
                     end do
