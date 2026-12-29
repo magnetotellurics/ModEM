@@ -736,6 +736,79 @@ Subroutine Master_job_fwdPred(sigma,d1,eAll,comm,label)
 end subroutine Master_job_fwdPred
 
 !----------------------------------------------------------------------------
+!##########################  Master_job_Stest ##############################
+! The parallel symmetry test of S^{-1} (-A S): for each transmitter, a worker
+! solves S e = b and S^T e = b with the forcing b of the -A S RHS file (every
+! rank reads that file at startup into bAll), and returns the two dot products
+! b^T S^{-1} b, b^T (S^{-1})^T b and the forward solution. One task per
+! transmitter (all its modes), handed out to whichever worker is free.
+!   r1(j), r2(j): the dot products of transmitter j; eAll: S^{-1} b
+Subroutine Master_job_Stest(sigma, nTx, eAll, r1, r2)
+
+     implicit none
+     type(modelParam_t), intent(in)             :: sigma
+     integer, intent(in)                        :: nTx
+     type(solnVectorMTX_t), intent(inout)       :: eAll
+     real(kind=prec), intent(out)               :: r1(nTx), r2(nTx)
+
+     integer           :: next, active, w
+     real(kind=prec)   :: rr(2)
+
+     modem_ctx % comm_current = comm_world
+     if (para_method .ne. 0) call errStop('Master_job_Stest: the -A S test under MPI needs para_method = 0')
+
+     call Master_job_Distribute_Model(sigma)
+     if (.not. eAll%allocated) call EsMgr_create_solnVectorMTX(eAll, nTx, grid=grid)
+
+     next = 1
+     active = 0
+     do w = 1, number_of_workers
+         if (next > nTx) exit
+         call send_stest_task(next, w)
+         next = next + 1
+         active = active + 1
+     end do
+     do while (active > 0)
+         call create_worker_job_task_place_holder
+         call MPI_RECV(worker_job_package, Nbytes, MPI_PACKED, MPI_ANY_SOURCE, &
+                       FROM_WORKER, comm_world, STATUS, ierr)
+         call Unpack_worker_job_task
+         who = worker_job_task%taskid
+         which_per = worker_job_task%per_index
+         call MPI_RECV(rr, 2, MPI_DOUBLE_PRECISION, who, FROM_WORKER, comm_world, STATUS, ierr)
+         r1(which_per) = rr(1)
+         r2(which_per) = rr(2)
+         ! the field, one mode at a time (EsMgr sends e%pol(which_pol))
+         do w = 1, txDict(which_per)%nPol
+             which_pol = w
+             call EsMgr_get(eAll%solns(which_per), which_per, pol_index=w, from=who)
+         end do
+         write(ioMPI,'(a,i5,a,i5)') 'STEST: received transmitter # ', which_per, ' from node # ', who
+         active = active - 1
+         if (next <= nTx) then
+             call send_stest_task(next, who)
+             next = next + 1
+             active = active + 1
+         end if
+     end do
+
+contains
+
+     subroutine send_stest_task(iTx, dest)
+         integer, intent(in) :: iTx, dest
+         worker_job_task%what_to_do = 'STEST'
+         worker_job_task%per_index = iTx
+         worker_job_task%pol_index = 0
+         worker_job_task%label = 'NULL'
+         call create_worker_job_task_place_holder
+         call Pack_worker_job_task
+         call MPI_SEND(worker_job_package, Nbytes, MPI_PACKED, dest, FROM_MASTER, comm_world, ierr)
+         write(ioMPI,'(a,i5,a,i5)') 'STEST: sent transmitter # ', iTx, ' to node # ', dest
+     end subroutine send_stest_task
+
+end subroutine Master_job_Stest
+
+!----------------------------------------------------------------------------
 !##########################  Master_job_DataResp ############################
 ! Compute the data response by either using Master_job_DataResp_main_only
 ! or Master_job_DataResp_IO:
@@ -1512,8 +1585,10 @@ Subroutine Master_job_Jmult(mHat,m,d,eAll,comm)
      do iper=1,nTx
          d1 = d%d(iper)
          d2 = d%d(iper)
-         call Lmult(eAll_out%solns(iper)  ,m,eAll_out%solns(iper),d1)
-         call Qmult(eAll_out%solns(iper)  ,m,mHat,d2)
+         ! L and Q are linearized about the background field (eAll_temp), as in
+         ! the serial Jmult_TX: Lmult(e0, m, e, d), Qmult(e0, m, mHat, d)
+         call Lmult(eAll_temp%solns(iper)  ,m,eAll_out%solns(iper),d1)
+         call Qmult(eAll_temp%solns(iper)  ,m,mHat,d2)
          call linComb_dataVector(ONE,d1,ONE,d2,d%d(iper))
      end do
 
@@ -2303,6 +2378,11 @@ Subroutine Worker_job(sigma,d)
      ! PQMult
      type (modelParam_t) :: dsigma_temp, dsigma_send, Qcomb
 
+     ! STEST (the -A S symmetry test)
+     type (solnVector_t) :: eS_fwd, eS_adj
+     type (rhsVector_t)  :: combS
+     real (kind=prec)    :: rS(2)
+
      ! time
      DOUBLE PRECISION                       :: time_passed, now, just
      DOUBLE PRECISION, pointer,dimension(:) :: time_buff
@@ -2469,6 +2549,34 @@ Subroutine Worker_job(sigma,d)
              now = MPI_Wtime()
              time_passed =  now - previous_time
              previous_time = now
+
+         elseif (trim(worker_job_task%what_to_do) .eq. 'STEST') then
+             ! the symmetry test of S^{-1} for one transmitter (Master_job_Stest):
+             ! S e = b and S^T e = b, b from bAll (the -A S RHS file, read by
+             ! every rank); the two dot products and S^{-1} b go to the master
+             per_index = worker_job_task%per_index
+             call initSolver(per_index, sigma, grid, eS_fwd)
+             call sensSolve(per_index, FWD, eS_fwd, bAll%combs(per_index))
+             call initSolver(per_index, sigma, grid, eS_adj)
+             call sensSolve(per_index, ADJ, eS_adj, bAll%combs(per_index))
+             combS = bAll%combs(per_index)
+             call sparse2full_rhsVector(combS)
+             rS(1) = dotProd(combS, eS_fwd, .false.)
+             rS(2) = dotProd(combS, eS_adj, .false.)
+             call deall_rhsVector(combS)
+             call create_worker_job_task_place_holder
+             worker_job_task%taskid = rank_world
+             worker_job_task%per_index = per_index
+             call Pack_worker_job_task
+             call MPI_SEND(worker_job_package, Nbytes, MPI_PACKED, 0, FROM_WORKER, comm_world, ierr)
+             call MPI_SEND(rS, 2, MPI_DOUBLE_PRECISION, 0, FROM_WORKER, comm_world, ierr)
+             ! the field, one mode at a time (EsMgr sends e%pol(which_pol))
+             do ipol = 1, eS_fwd%nPol
+                 which_pol = ipol
+                 call EsMgr_save(eS_fwd, to=0)
+             end do
+             call deall(eS_fwd)
+             call deall(eS_adj)
 
          elseif (trim(worker_job_task%what_to_do) .eq. 'DATARESP') then
 

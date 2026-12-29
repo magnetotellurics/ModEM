@@ -163,6 +163,10 @@ Contains
           sens%v(i)%txType = 0
           sens%v(i)%isComplex = .false.
 
+          ! the sizes dm was allocated with (these locals used to be left unset:
+          ! with ifx the loop ran past the array and crashed the cleanup)
+          nComp = sens%v(i)%nComp
+          nSite = sens%v(i)%nSite
           do j = 1,nComp
             do k = 1,nSite
             	call deall_modelParam(sens%v(i)%dm(j,k))

@@ -409,17 +409,17 @@ end function get_CovType
 	        m%cellCond%v = exp(m%cellCond%v)
 	        m%AirCond=exp(m%AirCond)
 	    else if(m%paramType == LOG_10) then
-            m%cellCond%v = exp(m%cellCond%v * log(10.))
-            m%AirCond=exp(m%AirCond * log(10.))
+            m%cellCond%v = exp(m%cellCond%v * log(10.0d0))
+            m%AirCond=exp(m%AirCond * log(10.0d0))
         endif
      elseif ((m%paramType == LOGE) .and. (paramType == LOG_10)) then
         ! convert from natural log to log10
-        m%cellCond%v = m%cellCond%v / log(10.)
-        m%AirCond=m%AirCond / log(10.)
+        m%cellCond%v = m%cellCond%v / log(10.0d0)
+        m%AirCond=m%AirCond / log(10.0d0)
      elseif ((m%paramType == LOG_10) .and. (paramType == LOGE)) then
         ! convert from log10 to natural log
-        m%cellCond%v = m%cellCond%v * log(10.)
-        m%AirCond=m%AirCond * log(10.)
+        m%cellCond%v = m%cellCond%v * log(10.0d0)
+        m%AirCond=m%AirCond * log(10.0d0)
 	 else
         call errstop('unknown paramType in setType_modelParam')
      endif

@@ -92,7 +92,7 @@ program Mod3DMT
             call RECV_nTx_nPol
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
       end if    
     end if
     ! No interpolation, just fetch the boundary conditions from a RHS file
@@ -106,7 +106,13 @@ program Mod3DMT
             call RECV_nTx_nPol
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
+            ! -A S solves with the whole RHS of the file (Master_job_Stest), not
+            ! only its boundary values: the workers read the file themselves
+            if (cUserDef%job == TEST_ADJ .and. trim(cUserDef%option) == 'S') then
+                call deall_rhsVectorMTX(bAll)
+                call read_rhsVectorMTX(grid,bAll,cUserDef%rFile_EMrhs)
+            end if
         end if
     end if
     ! No interpolation, just fetch the boundary conditions from a RHS file
@@ -121,7 +127,7 @@ program Mod3DMT
             call RECV_nTx_nPol
             call init_BC_from_file(grid,nTx_nPol)
             call RECV_BC_form_Master
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
         end if
     end if
 #else
@@ -130,7 +136,7 @@ program Mod3DMT
             nestedEM_initialized = .false.
             call read_solnVectorMTX(Larg_Grid,eAll_larg,solverParams%E0fileName)
             call interpolate_BC_from_E_soln(eAll_larg,Larg_Grid,grid,nTx_nPol)
-            call unpack_BC_from_file(bAll)
+            call unpack_BC_from_file(grid,bAll)
             nestedEM_initialized = .true.
     end if
     if (BC_FROM_RHS_FILE) then
@@ -401,9 +407,9 @@ program Mod3DMT
         write(0,'(a20,g15.7)') '|d| using Jmult: ',dotProd(predData,predData)
 
      case (TEST_ADJ)
-#ifdef MPI
-       write(0,*) 'Adjoint symmetry tests are implemented to be run in serial only.'
-#else
+       ! under MPI the solves are parallel (the forward solves, Jmult and
+       ! JmultT through the master jobs; S^{-1} through Master_job_Stest); the
+       ! operators L, P and Q and the random generators run on the master
        select case (cUserDef%option)
            case('J')
                call Jtest(sigma0,dsigma,allData)
@@ -438,7 +444,6 @@ program Mod3DMT
            write(*,*) 'Writing the data file...'
            call write_dataVectorMTX(allData,cUserDef%wFile_Data)
        end if
-#endif
      case (GEN_NAMELIST)
          write(0,*) "Generating the optional namelist: '", trim(MODEM_NAMELIST), "' and quitting.."
          call generate_optional_nml()

@@ -99,7 +99,7 @@ contains
       end subroutine read_modelParam_binary
 
      !******************************************************************
-      subroutine writeVec_modelParam_binary(nSigma,m,header,cfile)
+      module subroutine writeVec_modelParam_binary(nSigma,m,header,cfile)
 
       !  open cfile on unit ioPrm, writes out nSigma objects of
       !   type modelParam , closes file
@@ -143,7 +143,7 @@ contains
       end subroutine writeVec_modelParam_binary
 
      !******************************************************************
-      subroutine readVec_modelParam_binary(grid,nSigma,m,header,cfile)
+      module subroutine readVec_modelParam_binary(grid,nSigma,m,header,cfile)
 
       !  open cfile on unit ioSens, writes out nSigma objects of
       !   type modelParam , closes file

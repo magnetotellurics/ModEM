@@ -188,6 +188,8 @@ Contains
           else
               b = bRHS%s
           endif
+          ! the reduced system has interior rows only: no source on the boundary edges
+          Call setBC(tempBC, b)
        else
           call zero(Esol)
           write(0,*) 'Warning: no sources for adjoint problem'
@@ -236,6 +238,11 @@ Contains
            else
                temp = bRHS%s
            endif
+           ! The reduced system has interior rows only: a source on the boundary edges
+           ! (the Jmult source when dsigma reaches the boundary; an SFF anomaly that does)
+           ! is no part of it, and the solver
+           ! cannot reduce the residual below it. Zero it (tempBC is all zeros).
+           Call setBC(tempBC, temp)
 	  
            ! At this point, temp = - ISIGN * i\omega\mu_0 j
            ! Now Div(f) - will later divide by i_omega_mu to get the general divergence correction

@@ -1,0 +1,61 @@
+toolchain	form	config	mode	test	status	value1	value2	rel	note
+gnu	SP2	cart_cart	mpi	J	PASS	1.2881526432e+07	1.2880936274e+07	4.58e-05	; tol 1e-03
+gnu	SP2	cart_cart	mpi	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	Q = 0 (no direct model dependence of these data); tol 1e-08
+gnu	SP2	cart_cart	mpi	L	PASS	1.2307528730e+13	1.2307528730e+13	1.83e-15	2 frequencies; tol 1e-08
+gnu	SP2	cart_cart	mpi	P	PASS	2.4141412380e-09	2.4141412380e-09	2.66e-14	2 frequencies; tol 1e-08
+gnu	SP2	cart_cart	mpi	S	PASS	-4.9904244444e-02	-4.9904244444e-02	0.00e+00	2 frequencies; tol 1e-06
+gnu	SP2	cart_cart	mpi	g	PASS	1.2557110000e+01	1.2559160000e+01	1.63e-04	; tol 1e-03
+gnu	SP2	cart_cart	mpi	g_default	INFO	1.2583550000e+01	1.1972350000e+01	5.11e-02	; tol 1e+00
+gnu	SP2	cart_cart	ser	J	PASS	1.2881526432e+07	1.2880936274e+07	4.58e-05	; tol 1e-03
+gnu	SP2	cart_cart	ser	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	Q = 0 (no direct model dependence of these data); tol 1e-08
+gnu	SP2	cart_cart	ser	L	PASS	1.2307528730e+13	1.2307528730e+13	1.83e-15	2 frequencies; tol 1e-08
+gnu	SP2	cart_cart	ser	P	PASS	2.4141412380e-09	2.4141412380e-09	2.66e-14	2 frequencies; tol 1e-08
+gnu	SP2	cart_cart	ser	S	PASS	-4.9904244444e-02	-4.9904244444e-02	0.00e+00	2 frequencies; tol 1e-06
+gnu	SP2	cart_cart	ser	g	PASS	1.2557110000e+01	1.2559160000e+01	1.63e-04	; tol 1e-03
+gnu	SP2	cart_cart	ser	g_default	INFO	1.2583550000e+01	1.1972350000e+01	5.11e-02	; tol 1e+00
+gnu	SP2	cart_cart	mpi_vs_ser	J	PASS	1.2881526432e+07	1.2881526432e+07	0.00e+00	vs the other run, tol 1e-08
+gnu	SP2	cart_cart	mpi_vs_ser	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	vs the other run, tol 1e-08
+gnu	SP2	cart_cart	mpi_vs_ser	L	PASS	1.2307528730e+13	1.2307528730e+13	0.00e+00	vs the other run, tol 1e-08
+gnu	SP2	cart_cart	mpi_vs_ser	P	PASS	2.4141412380e-09	2.4141412380e-09	0.00e+00	vs the other run, tol 1e-08
+gnu	SP2	cart_cart	mpi_vs_ser	S	PASS	-4.9904244444e-02	-4.9904244444e-02	0.00e+00	vs the other run, tol 1e-08
+gnu	SP2	cart_cart	mpi_vs_ser	g	PASS	1.2557110000e+01	1.2557110000e+01	0.00e+00	vs the other run, tol 1e-06
+gnu	SP	cart_cart	mpi	J	PASS	1.2881524054e+07	1.2881540678e+07	1.29e-06	; tol 1e-03
+gnu	SP	cart_cart	mpi	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	Q = 0 (no direct model dependence of these data); tol 1e-08
+gnu	SP	cart_cart	mpi	L	PASS	-8.1711122574e+12	-8.1711122574e+12	9.56e-16	2 frequencies; tol 1e-08
+gnu	SP	cart_cart	mpi	P	PASS	2.3638505048e-09	2.3638505048e-09	1.49e-14	2 frequencies; tol 1e-08
+gnu	SP	cart_cart	mpi	S	PASS	8.3223499278e-03	8.3223499278e-03	0.00e+00	2 frequencies; tol 1e-06
+gnu	SP	cart_cart	mpi	g	PASS	1.2557160000e+01	1.2559210000e+01	1.63e-04	; tol 1e-03
+gnu	SP	cart_cart	mpi	g_default	INFO	1.2628060000e+01	1.2560750000e+01	5.36e-03	; tol 1e+00
+gnu	SP	cart_cart	ser	J	PASS	1.2881524054e+07	1.2881540678e+07	1.29e-06	; tol 1e-03
+gnu	SP	cart_cart	ser	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	Q = 0 (no direct model dependence of these data); tol 1e-08
+gnu	SP	cart_cart	ser	L	PASS	-8.1711122574e+12	-8.1711122574e+12	9.56e-16	2 frequencies; tol 1e-08
+gnu	SP	cart_cart	ser	P	PASS	2.3638505048e-09	2.3638505048e-09	1.49e-14	2 frequencies; tol 1e-08
+gnu	SP	cart_cart	ser	S	PASS	8.3223499278e-03	8.3223499278e-03	0.00e+00	2 frequencies; tol 1e-06
+gnu	SP	cart_cart	ser	g	PASS	1.2557160000e+01	1.2559210000e+01	1.63e-04	; tol 1e-03
+gnu	SP	cart_cart	ser	g_default	INFO	1.2628060000e+01	1.2560750000e+01	5.36e-03	; tol 1e+00
+gnu	SP	cart_cart	mpi_vs_ser	J	PASS	1.2881524054e+07	1.2881524054e+07	0.00e+00	vs the other run, tol 1e-08
+gnu	SP	cart_cart	mpi_vs_ser	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	vs the other run, tol 1e-08
+gnu	SP	cart_cart	mpi_vs_ser	L	PASS	-8.1711122574e+12	-8.1711122574e+12	0.00e+00	vs the other run, tol 1e-08
+gnu	SP	cart_cart	mpi_vs_ser	P	PASS	2.3638505048e-09	2.3638505048e-09	0.00e+00	vs the other run, tol 1e-08
+gnu	SP	cart_cart	mpi_vs_ser	S	PASS	8.3223499278e-03	8.3223499278e-03	0.00e+00	vs the other run, tol 1e-08
+gnu	SP	cart_cart	mpi_vs_ser	g	PASS	1.2557160000e+01	1.2557160000e+01	0.00e+00	vs the other run, tol 1e-06
+gnu	MF	cart_cart	mpi	J	PASS	1.2881530634e+07	1.2881472762e+07	4.49e-06	; tol 1e-03
+gnu	MF	cart_cart	mpi	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	Q = 0 (no direct model dependence of these data); tol 1e-08
+gnu	MF	cart_cart	mpi	L	PASS	-1.6100244327e+13	-1.6100244327e+13	1.26e-15	2 frequencies; tol 1e-08
+gnu	MF	cart_cart	mpi	P	PASS	2.3770715545e-09	2.3770715545e-09	5.22e-15	2 frequencies; tol 1e-08
+gnu	MF	cart_cart	mpi	S	PASS	-2.1435429408e-02	-2.1435429408e-02	0.00e+00	2 frequencies; tol 1e-06
+gnu	MF	cart_cart	mpi	g	PASS	1.2557110000e+01	1.2559220000e+01	1.68e-04	; tol 1e-03
+gnu	MF	cart_cart	mpi	g_default	INFO	1.2607750000e+01	1.2568890000e+01	3.09e-03	; tol 1e+00
+gnu	MF	cart_cart	ser	J	PASS	1.2881530634e+07	1.2881472762e+07	4.49e-06	; tol 1e-03
+gnu	MF	cart_cart	ser	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	Q = 0 (no direct model dependence of these data); tol 1e-08
+gnu	MF	cart_cart	ser	L	PASS	-1.6100244327e+13	-1.6100244327e+13	1.26e-15	2 frequencies; tol 1e-08
+gnu	MF	cart_cart	ser	P	PASS	2.3770715545e-09	2.3770715545e-09	5.22e-15	2 frequencies; tol 1e-08
+gnu	MF	cart_cart	ser	S	PASS	-2.1435429408e-02	-2.1435429408e-02	0.00e+00	2 frequencies; tol 1e-06
+gnu	MF	cart_cart	ser	g	PASS	1.2557110000e+01	1.2559220000e+01	1.68e-04	; tol 1e-03
+gnu	MF	cart_cart	ser	g_default	INFO	1.2607750000e+01	1.2568890000e+01	3.09e-03	; tol 1e+00
+gnu	MF	cart_cart	mpi_vs_ser	J	PASS	1.2881530634e+07	1.2881530634e+07	0.00e+00	vs the other run, tol 1e-08
+gnu	MF	cart_cart	mpi_vs_ser	Q	PASS	0.0000000000e+00	0.0000000000e+00	0.00e+00	vs the other run, tol 1e-08
+gnu	MF	cart_cart	mpi_vs_ser	L	PASS	-1.6100244327e+13	-1.6100244327e+13	0.00e+00	vs the other run, tol 1e-08
+gnu	MF	cart_cart	mpi_vs_ser	P	PASS	2.3770715545e-09	2.3770715545e-09	0.00e+00	vs the other run, tol 1e-08
+gnu	MF	cart_cart	mpi_vs_ser	S	PASS	-2.1435429408e-02	-2.1435429408e-02	0.00e+00	vs the other run, tol 1e-08
+gnu	MF	cart_cart	mpi_vs_ser	g	PASS	1.2557110000e+01	1.2557110000e+01	0.00e+00	vs the other run, tol 1e-06

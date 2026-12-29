@@ -1,0 +1,84 @@
+status	stage	test	note
+PASS	build	fixed SP2 cart	Mod3DMT_SP2.exe
+PASS	build	fixed SP2 cart-mpi	Mod3DMT_SP2.exe
+PASS	build	fixed SP cart	Mod3DMT_SP.exe
+PASS	build	fixed SP cart-mpi	Mod3DMT_SP.exe
+PASS	build	fixed MF cart	Mod3DMT_MF.exe
+PASS	build	fixed MF cart-mpi	Mod3DMT_MF.exe
+PASS	build	pristine SP2 cart	Mod3DMT_SP2.exe
+PASS	build	pristine SP2 cart-mpi	Mod3DMT_SP2.exe
+PASS	build	pristine SP cart	Mod3DMT_SP.exe
+PASS	build	pristine SP cart-mpi	Mod3DMT_SP.exe
+PASS	build	pristine MF cart	Mod3DMT_MF.exe
+PASS	build	pristine MF cart-mpi	Mod3DMT_MF.exe
+PASS	build	fixed SP2 sph	Mod3DMT_SP2_SPH.exe
+PASS	regress	SP2 ser hs	data and .esoln byte-identical (669 lines)
+PASS	regress	SP2 ser cyl	data and .esoln byte-identical (669 lines)
+INFO	regress	SP2 ser cyl10	fixed vs pristine (#4): GATE (off-diagonal Z / tipper rel max 4.717e-05 <= 1.000e-06): FAIL
+INFO	regress	SP2 ser pristine_cyl10_vs_loge	GATE (off-diagonal Z / tipper rel max 4.717e-05 <= 1.000e-10): FAIL
+PASS	regress	SP2 ser cyl10_vs_loge	within 1e-10: GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-10): PASS
+PASS	regress	SP2 mpi hs	data and .esoln byte-identical (669 lines)
+PASS	regress	SP2 mpi cyl	data and .esoln byte-identical (669 lines)
+INFO	regress	SP2 mpi cyl10	fixed vs pristine (#4): GATE (off-diagonal Z / tipper rel max 4.717e-05 <= 1.000e-06): FAIL
+INFO	regress	SP2 mpi pristine_cyl10_vs_loge	GATE (off-diagonal Z / tipper rel max 4.717e-05 <= 1.000e-10): FAIL
+PASS	regress	SP2 mpi cyl10_vs_loge	within 1e-10: GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-10): PASS
+PASS	regress	SP2 mpi_vs_ser hs	byte-identical
+PASS	regress	SP2 mpi_vs_ser cyl	byte-identical
+PASS	regress	SP ser hs	data and .esoln byte-identical (669 lines)
+PASS	regress	SP ser cyl	data and .esoln byte-identical (669 lines)
+INFO	regress	SP ser cyl10	fixed vs pristine (#4): GATE (off-diagonal Z / tipper rel max 1.200e-05 <= 1.000e-06): FAIL
+INFO	regress	SP ser pristine_cyl10_vs_loge	GATE (off-diagonal Z / tipper rel max 1.200e-05 <= 1.000e-10): FAIL
+PASS	regress	SP ser cyl10_vs_loge	within 1e-10: GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-10): PASS
+PASS	regress	SP mpi hs	data and .esoln byte-identical (669 lines)
+PASS	regress	SP mpi cyl	data and .esoln byte-identical (669 lines)
+INFO	regress	SP mpi cyl10	fixed vs pristine (#4): GATE (off-diagonal Z / tipper rel max 1.200e-05 <= 1.000e-06): FAIL
+INFO	regress	SP mpi pristine_cyl10_vs_loge	GATE (off-diagonal Z / tipper rel max 1.200e-05 <= 1.000e-10): FAIL
+PASS	regress	SP mpi cyl10_vs_loge	within 1e-10: GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-10): PASS
+PASS	regress	SP mpi_vs_ser hs	byte-identical
+PASS	regress	SP mpi_vs_ser cyl	byte-identical
+PASS	regress	MF ser hs	data and .esoln byte-identical (669 lines)
+PASS	regress	MF ser cyl	data and .esoln byte-identical (669 lines)
+INFO	regress	MF ser cyl10	fixed vs pristine (#4): GATE (off-diagonal Z / tipper rel max 1.488e-05 <= 1.000e-06): FAIL
+INFO	regress	MF ser pristine_cyl10_vs_loge	GATE (off-diagonal Z / tipper rel max 1.488e-05 <= 1.000e-10): FAIL
+PASS	regress	MF ser cyl10_vs_loge	within 1e-10: GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-10): PASS
+PASS	regress	MF mpi hs	data and .esoln byte-identical (669 lines)
+PASS	regress	MF mpi cyl	data and .esoln byte-identical (669 lines)
+INFO	regress	MF mpi cyl10	fixed vs pristine (#4): GATE (off-diagonal Z / tipper rel max 1.488e-05 <= 1.000e-06): FAIL
+INFO	regress	MF mpi pristine_cyl10_vs_loge	GATE (off-diagonal Z / tipper rel max 1.488e-05 <= 1.000e-10): FAIL
+PASS	regress	MF mpi cyl10_vs_loge	within 1e-10: GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-10): PASS
+PASS	regress	MF mpi_vs_ser hs	byte-identical
+PASS	regress	MF mpi_vs_ser cyl	byte-identical
+PASS	nest	SP2 ser	nested = base: GATE (off-diagonal Z / tipper rel max 9.489e-05 <= 1.000e-03): PASS
+INFO	nest	pristine SP2 ser	failed (expected: #2): forrtl: severe (157): Program Exception - access violation
+PASS	nest	SP2 mpi	nested = base: GATE (off-diagonal Z / tipper rel max 9.489e-05 <= 1.000e-03): PASS
+INFO	nest	pristine SP2 mpi	failed (expected: #2): forrtl: severe (157): Program Exception - access violation
+PASS	nest	MF ser	nested = base: GATE (off-diagonal Z / tipper rel max 1.855e-05 <= 1.000e-03): PASS
+INFO	nest	pristine MF ser	failed (expected: #2): forrtl: severe (157): Program Exception - access violation
+PASS	nest	MF mpi	nested = base: GATE (off-diagonal Z / tipper rel max 1.855e-05 <= 1.000e-03): PASS
+INFO	nest	pristine MF mpi	failed (expected: #2): forrtl: severe (157): Program Exception - access violation
+PASS	nml	fixed -N	the template runs; data identical to no namelist; &io messages 1, &forward messages 1
+INFO	nml	pristine -N	the template does not run:  ERROR: Processing namelist section '&settings': 
+PASS	M	fixed SP2 mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+INFO	M	pristine SP2 mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 1.000e+00 <= 1.000e-05): FAIL
+PASS	M	fixed SP mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+INFO	M	pristine SP mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 1.000e+00 <= 1.000e-05): FAIL
+PASS	M	fixed MF mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+INFO	M	pristine MF mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 1.000e+00 <= 1.000e-05): FAIL
+PASS	S	fixed SP2 ser	ran to the end
+PASS	S	fixed SP2 mpi	ran to the end
+INFO	S	pristine SP2 ser	crashed or no output: forrtl: severe (157): Program Exception - access violation
+INFO	S	pristine SP2 mpi	ran to the end
+PASS	S	fixed SP2 mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+PASS	S	fixed MF ser	ran to the end
+PASS	S	fixed MF mpi	ran to the end
+INFO	S	pristine MF ser	crashed or no output: forrtl: severe (157): Program Exception - access violation
+INFO	S	pristine MF mpi	ran to the end
+PASS	S	fixed MF mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+PASS	mix	fixed ser	TIDE field zero; MT data = MT-only run
+PASS	mix	fixed mpi	TIDE field zero; MT data = MT-only run
+INFO	mix	pristine ser	ok 2 4.738e-05 (MT match, n TIDE data, max |TIDE|)
+INFO	mix	pristine mpi	ok 2 1.198e-06 (MT match, n TIDE data, max |TIDE|)
+PASS	adj	matrix	54 PASS, 6 INFO, 0 FAIL (<dev>/ModEM/build-upstream-ifx3/fixed/adjmat-intel/results.tsv)
+INFO	adj	fixed -A J rel	SP2 mpi 4.58e-05; SP2 ser 4.58e-05; SP mpi 1.00e-06; SP ser 1.00e-06; MF mpi 3.82e-06; MF ser 3.82e-06; 
+INFO	adj	pristine MF -A J	FAIL 1.2919906951e+07 1.2881472886e+07 2.97e-03 ; tol 1e-03
+INFO	adj	pristine SP2 -A J	PASS 1.2881528815e+07 1.2880938506e+07 4.58e-05 ; tol 1e-03

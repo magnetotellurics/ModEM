@@ -149,30 +149,43 @@ subroutine pack_BC_from_file(grid,bAll,nTx_nPol)
 end subroutine pack_BC_from_file
 
 !**********************************************************************
-subroutine unpack_BC_from_file(bAll)
+subroutine unpack_BC_from_file(grid,bAll)
   ! The boundary conditions are sent around through the MPI messaging
   ! using the linear BC_from_file array (defined in nestedEM). Here,
   ! we unpack this back into a bAll structure to use for specific
   ! iTx and iMode combination. This is needed to enable flexibility
   ! in the number of modes between transmitters... which is otherwise
   ! eliminated by storing the BCs in an array. [AK 2/24/2023]
+  ! bAll is created here (on grid, one rhsVector per transmitter, BC only)
+  ! if the caller has not created it: no caller did on the nested-BC path,
+  ! nor on the MPI workers, which then failed in initSolver. [AK 12/25/2026]
 
+  type(grid_t), intent(in), target           :: grid
   type(rhsVectorMTX_t), intent(inout)        :: bAll
 
   ! local
   integer           :: iTx,iMode,counter
 
     if (.not. BC_from_file_Initialized) then
-       call warning('BC_from_file not initialized: cannot create bAll in ForwardSolver')
-    else if (.not. bAll%allocated) then
-       call warning('bAll needs to be allocated before calling unpack_BC_from_file in ForwardSolver')
+       call errStop('BC_from_file not initialized: cannot create bAll in ForwardSolver')
     end if
+
+    call create_rhsVectorMTX(size(txDict),bAll)
+    do iTx = 1,bAll%nTx
+       if (.not. bAll%combs(iTx)%allocated) then
+          bAll%combs(iTx)%nonzero_Source = .false.
+          bAll%combs(iTx)%sparse_Source = .false.
+          bAll%combs(iTx)%nonzero_BC = .true.
+          call create_rhsVector(grid,iTx,bAll%combs(iTx))
+       end if
+    end do
 
     counter=0
     do iTx = 1,bAll%nTx
        do iMode = 1,bAll%combs(iTx)%nPol
          counter=counter+1
          bAll%combs(iTx)%b(iMode)%bc = BC_from_file(counter)
+         bAll%combs(iTx)%b(iMode)%allocated = .true.
        end do
     end do
 
@@ -694,6 +707,10 @@ end subroutine unpack_BC_from_file
     ! (1) Boundary condition for MT isn't zeros while CSEM is zeros
     ! (2) CSEM has a source term while that of MT is zeros
     ! Initialize the RHS vector; should we always clean it up on input?
+    ! b0 is kept between calls (SensComp, Main_MPI): rebuild it for a new transmitter, so that
+    ! its layout (source, BC) follows this transmitter's mechanism and nothing is left over from
+    ! the previous transmitter (a TIDE transmitter without a .source file sets neither).
+    if (b0%allocated .and. (b0%tx /= iTx)) call deall_rhsVector(b0)
     if (.not. b0%allocated) then
       select case (txDict(iTx)%Tx_type)
       case ('CSEM','SFF')
@@ -755,6 +772,10 @@ end subroutine unpack_BC_from_file
                     write (*,'(a12,a29,a12,i4,a15,i2)') node_info, 'Setting the BC from RHS or E-field file ', &
                         ' for period ',iTx,' & mode # ',iMode
                     BC = bAll%combs(iTx)%b(iMode)%bc
+                    ! start the solver from zero, as ComputeBC sets the start below: an MPI
+                    ! worker's e0 still holds its previous task's solution, which made MPI
+                    ! differ from serial within the solver tolerance and depend on the task order
+                    call zero(e0%pol(j))
 
                 elseif (COMPUTE_BC) then
                     ! For e0 and b0, use the same fake polarization index j for MPI modeling context
