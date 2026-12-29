@@ -108,9 +108,38 @@ Contains
        read(ioNum) fileGrid%dy
        read(ioNum) fileGrid%dz
 
+       ! the time convention of the fields: ISIGN_TAG in the last 2 characters of the
+       ! version field ('+1'); none = e^{-i*omega*t} (every file older than the tag)
+       call check_file_isign(fileVersion(19:20), inFile)
+
     endif
     return
     end subroutine FileReadInit
+
+  ! ***************************************************************************
+  ! the time convention of a field file, from its tag: '+1' is e^{+i*omega*t};
+  ! no tag (blank) is e^{-i*omega*t}. A file in the other convention than this
+  ! build's ISIGN stops the run: regenerate it with this build.
+  function file_isign(tag) result(s)
+    character(len=*), intent(in) :: tag
+    integer                      :: s
+    if (trim(adjustl(tag)) == '+1') then
+       s = +1
+    else
+       s = -1
+    end if
+  end function file_isign
+
+  subroutine check_file_isign(tag, fname)
+    character(len=*), intent(in) :: tag, fname
+    character(len=200)           :: msg
+    if (file_isign(tag) /= ISIGN) then
+       write(msg,'(a,i0,a,i0,a)') 'the fields are in e^{', file_isign(tag), &
+           ' i omega t} but this build uses ISIGN = ', ISIGN, '; regenerate the file with this build'
+       write(0,*) 'Error reading ', trim(fname), ': ', trim(msg)
+       call errStop('time convention (ISIGN) of '//trim(fname)//' differs from this build''s')
+    end if
+  end subroutine check_file_isign
 
   !**********************************************************************
   ! check consistency between grids, number of periods
@@ -197,6 +226,12 @@ Contains
     integer, intent(in)				:: nMode
     integer, intent(in)				:: ioNum
     integer, intent(out)			:: ios
+    character (len=20)				:: v
+
+    ! the time convention: ISIGN = +1 is tagged '+1' in the last 2 characters of
+    ! the version field (ISIGN = -1 is untagged, so those files are as before)
+    v = version
+    if (ISIGN > 0) v(19:20) = '+1'
 
     open (unit=ioNum,file=outFile,STATUS='unknown', form ='unformatted',&
          iostat=ios)
@@ -206,7 +241,7 @@ Contains
     else
        ! write the header (contains the basic information for the forward
        ! modeling). the header is 4 lines
-       write(ioNum) version,int(nPer,4),int(nMode,4),int(inGrid%nx,4),int(inGrid%ny,4),int(inGrid%nz,4),int(inGrid%nzAir,4), &
+       write(ioNum) v,int(nPer,4),int(nMode,4),int(inGrid%nx,4),int(inGrid%ny,4),int(inGrid%nz,4),int(inGrid%nzAir,4), &
        inGrid%ox, inGrid%oy, inGrid%oz, inGrid%rotdeg
        write(ioNum) inGrid%dx
        write(ioNum) inGrid%dy
@@ -675,7 +710,13 @@ Contains
               if( ios/=0) then
                   write(0,*) 'Error opening sparse vector output file in read_rhsVectorMTX: ', cfile
               else
-                  read(ioE,'(a30,i5)',iostat=istat) str,nTx
+                  read(ioE,'(a30,i5,a10)',iostat=istat) str,nTx,str
+                  ! the time convention tag after nTx (ISIGN = +1 only): ' ISIGN=+1'
+                  if (index(str,'ISIGN=+1') > 0) then
+                      call check_file_isign('+1', cfile)
+                  else
+                      call check_file_isign('', cfile)
+                  end if
                   call create_rhsVectorMTX(nTx,bAll)
                   do iTx=1,nTx
                       bAll%combs(iTx)%nonzero_BC = .true.
@@ -800,7 +841,11 @@ Contains
               if( ios/=0) then
                   write(0,*) 'Error opening sparse vector output file in write_solnVectorMTX: ', cfile
               else
-                  write(ioE,'(a30,i5)',iostat=istat) 'Number of transmitters      : ',bAll%nTx
+                  if (ISIGN > 0) then
+                      write(ioE,'(a30,i5,a10)',iostat=istat) 'Number of transmitters      : ',bAll%nTx,' ISIGN=+1'
+                  else
+                      write(ioE,'(a30,i5)',iostat=istat) 'Number of transmitters      : ',bAll%nTx
+                  end if
                   do j = 1,bAll%nTx
                       do k = 1,bAll%combs(j)%nPol
                           omega = txDict(bAll%combs(j)%tx)%omega

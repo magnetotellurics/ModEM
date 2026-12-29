@@ -54,7 +54,8 @@ module WSfwd2Dmod
 
 !     diagonal term
       DO jj = 1,mmi
-        AII(kc,jj) = DCMPLX(AA(jj,1),Omue*AA(jj,4))
+        ! the time-derivative term, -ISIGN*i*omega*mu*sigma (e^{ISIGN*i*omega*t})
+        AII(kc,jj) = DCMPLX(AA(jj,1),-ISIGN*Omue*AA(jj,4))
       ENDDO
 
 !     first lower and upper diagonal terms

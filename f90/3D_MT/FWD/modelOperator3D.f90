@@ -1108,12 +1108,13 @@ Contains
     Dilu%z(1,:,:) = cmplx(1.0, 0.0, 8)
     Dilu%z(:,1,:) = cmplx(1.0, 0.0, 8)
 
+    ! the diagonal of the operator: xXO + ISIGN*i*omega*mu0*sigma (Maxwell, diag_sign = ISIGN)
     do ix = 1, mGrid%nx
        do iy = 2, mGrid%ny
           do iz = 2, mGrid%nz
 
-             Dilu%x(ix, iy, iz) = xXO(iy,iz) - &
-                  CMPLX(0.0, 1.0, 8)*omega*MU_0*sigma_E%x(ix, iy, iz)  &
+             Dilu%x(ix, iy, iz) = xXO(iy,iz) + &
+                  ISIGN*CMPLX(0.0, 1.0, 8)*omega*MU_0*sigma_E%x(ix, iy, iz)  &
                   - xXY(iy, 1)*xXY(iy-1, 2)*Dilu%x(ix,iy-1,iz) &
                   - xXZ(iz, 1)*xXZ(iz-1, 2)*Dilu%x(ix,iy,iz-1)
              Dilu%x(ix, iy, iz) = 1.0/ Dilu%x(ix, iy, iz)
@@ -1128,8 +1129,8 @@ Contains
        do iz = 2, mGrid%nz
           do ix = 2, mGrid%nx
 
-             Dilu%y(ix, iy, iz) = yYO(ix,iz) - &
-                  CMPLX(0.0, 1.0, 8)*omega*MU_0*sigma_E%y(ix, iy, iz) &
+             Dilu%y(ix, iy, iz) = yYO(ix,iz) + &
+                  ISIGN*CMPLX(0.0, 1.0, 8)*omega*MU_0*sigma_E%y(ix, iy, iz) &
                   - yYZ(iz, 1)*yYZ(iz-1, 2)*Dilu%y(ix, iy, iz-1) &
                   - yYX(ix, 1)*yYX(ix-1, 2)*Dilu%y(ix-1, iy, iz)
              Dilu%y(ix, iy, iz) = 1.0/ Dilu%y(ix, iy, iz)
@@ -1144,8 +1145,8 @@ Contains
        do ix = 2, mGrid%nx
           do iy = 2, mGrid%ny
 
-             Dilu%z(ix, iy, iz) = zZO(ix,iy) - &
-                  CMPLX(0.0, 1.0, 8)*omega*MU_0*sigma_E%z(ix, iy, iz) &
+             Dilu%z(ix, iy, iz) = zZO(ix,iy) + &
+                  ISIGN*CMPLX(0.0, 1.0, 8)*omega*MU_0*sigma_E%z(ix, iy, iz) &
                   - zZX(ix, 1)*zZX(ix-1, 2)*Dilu%z(ix-1, iy, iz) &
                   - zZY(iy, 1)*zZY(iy-1, 2)*Dilu%z(ix, iy-1, iz)
              Dilu%z(ix, iy, iz) = 1.0/ Dilu%z(ix, iy, iz)
