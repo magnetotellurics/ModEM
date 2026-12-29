@@ -1,0 +1,72 @@
+status	stage	test	note
+PASS	build	fixed SP2 cart	Mod3DMT_SP2.exe
+PASS	build	fixed SP2 cart-mpi	Mod3DMT_SP2.exe
+PASS	build	fixed SP cart	Mod3DMT_SP.exe
+PASS	build	fixed SP cart-mpi	Mod3DMT_SP.exe
+PASS	build	fixed MF cart	Mod3DMT_MF.exe
+PASS	build	fixed MF cart-mpi	Mod3DMT_MF.exe
+FAIL	build	pristine SP2 cart	no executable (see <dev>/ModEM/build-upstream/intel/build_pristine_SP2_cart.log)
+FAIL	build	pristine SP2 cart-mpi	no executable (see <dev>/ModEM/build-upstream/intel/build_pristine_SP2_cart-mpi.log)
+FAIL	build	pristine SP cart	no executable (see <dev>/ModEM/build-upstream/intel/build_pristine_SP_cart.log)
+FAIL	build	pristine SP cart-mpi	no executable (see <dev>/ModEM/build-upstream/intel/build_pristine_SP_cart-mpi.log)
+FAIL	build	pristine MF cart	no executable (see <dev>/ModEM/build-upstream/intel/build_pristine_MF_cart.log)
+FAIL	build	pristine MF cart-mpi	no executable (see <dev>/ModEM/build-upstream/intel/build_pristine_MF_cart-mpi.log)
+PASS	build	fixed SP2 sph	Mod3DMT_SP2_SPH.exe
+FAIL	regress	SP2 ser hs	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP2-ser/hs/run.log)
+FAIL	regress	SP2 ser cyl	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP2-ser/cyl/run.log)
+FAIL	regress	SP2 ser cyl10	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP2-ser/cyl10/run.log)
+FAIL	regress	SP2 mpi hs	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP2-mpi/hs/run.log)
+FAIL	regress	SP2 mpi cyl	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP2-mpi/cyl/run.log)
+FAIL	regress	SP2 mpi cyl10	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP2-mpi/cyl10/run.log)
+PASS	regress	SP2 mpi_vs_ser hs	byte-identical
+PASS	regress	SP2 mpi_vs_ser cyl	byte-identical
+FAIL	regress	SP ser hs	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP-ser/hs/run.log)
+FAIL	regress	SP ser cyl	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP-ser/cyl/run.log)
+FAIL	regress	SP ser cyl10	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP-ser/cyl10/run.log)
+FAIL	regress	SP mpi hs	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP-mpi/hs/run.log)
+FAIL	regress	SP mpi cyl	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP-mpi/cyl/run.log)
+FAIL	regress	SP mpi cyl10	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/SP-mpi/cyl10/run.log)
+PASS	regress	SP mpi_vs_ser hs	byte-identical
+PASS	regress	SP mpi_vs_ser cyl	byte-identical
+FAIL	regress	MF ser hs	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/MF-ser/hs/run.log)
+FAIL	regress	MF ser cyl	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/MF-ser/cyl/run.log)
+FAIL	regress	MF ser cyl10	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/MF-ser/cyl10/run.log)
+FAIL	regress	MF mpi hs	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/MF-mpi/hs/run.log)
+FAIL	regress	MF mpi cyl	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/MF-mpi/cyl/run.log)
+FAIL	regress	MF mpi cyl10	pristine run failed (<dev>/ModEM/build-upstream/intel/regress/pristine/MF-mpi/cyl10/run.log)
+PASS	regress	MF mpi_vs_ser hs	byte-identical
+PASS	regress	MF mpi_vs_ser cyl	byte-identical
+PASS	nest	SP2 ser	nested = base: GATE (off-diagonal Z / tipper rel max 9.489e-05 <= 1.000e-03): PASS
+INFO	nest	pristine SP2 ser	failed (expected: #2): 
+PASS	nest	SP2 mpi	nested = base: GATE (off-diagonal Z / tipper rel max 9.489e-05 <= 1.000e-03): PASS
+INFO	nest	pristine SP2 mpi	failed (expected: #2): [proxy:0:0@SCIX-EARTH] HYD_spawn (..\windows\src\hydra_spawn.c:350): unable to r
+PASS	nest	MF ser	nested = base: GATE (off-diagonal Z / tipper rel max 1.855e-05 <= 1.000e-03): PASS
+INFO	nest	pristine MF ser	failed (expected: #2): 
+PASS	nest	MF mpi	nested = base: GATE (off-diagonal Z / tipper rel max 1.855e-05 <= 1.000e-03): PASS
+INFO	nest	pristine MF mpi	failed (expected: #2): [proxy:0:0@SCIX-EARTH] HYD_spawn (..\windows\src\hydra_spawn.c:350): unable to r
+PASS	nml	fixed -N	the template runs; data identical to no namelist; &io messages 1, &forward messages 1
+INFO	nml	pristine -N	no namelist written (<dev>/ModEM/build-upstream/intel/nml/pristine/gen.log)
+PASS	M	fixed SP2 mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+INFO	M	pristine SP2 mpi_vs_ser	a run failed
+PASS	M	fixed SP mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+INFO	M	pristine SP mpi_vs_ser	a run failed
+PASS	M	fixed MF mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+INFO	M	pristine MF mpi_vs_ser	a run failed
+PASS	S	fixed SP2 ser	ran to the end
+PASS	S	fixed SP2 mpi	ran to the end
+INFO	S	pristine SP2 ser	crashed or no output: 
+INFO	S	pristine SP2 mpi	crashed or no output: 
+PASS	S	fixed SP2 mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+PASS	S	fixed MF ser	ran to the end
+PASS	S	fixed MF mpi	ran to the end
+INFO	S	pristine MF ser	crashed or no output: 
+INFO	S	pristine MF mpi	crashed or no output: 
+PASS	S	fixed MF mpi_vs_ser	GATE (off-diagonal Z / tipper rel max 0.000e+00 <= 1.000e-05): PASS
+PASS	mix	fixed ser	TIDE field zero; MT data = MT-only run
+PASS	mix	fixed mpi	TIDE field zero; MT data = MT-only run
+INFO	mix	pristine ser	run failed (<dev>/ModEM/build-upstream/intel/mix/pristine/ser/run.log)
+INFO	mix	pristine mpi	run failed (<dev>/ModEM/build-upstream/intel/mix/pristine/mpi/run.log)
+PASS	adj	matrix	54 PASS, 6 INFO, 0 FAIL (<dev>/ModEM/build-upstream/fixed/adjmat-intel/results.tsv)
+INFO	adj	fixed -A J rel	SP2 mpi 4.58e-05; SP2 ser 4.58e-05; SP mpi 1.00e-06; SP ser 1.00e-06; MF mpi 3.82e-06; MF ser 3.82e-06; 
+INFO	adj	pristine MF -A J	FAIL    no result in the log
+INFO	adj	pristine SP2 -A J	FAIL    no result in the log
