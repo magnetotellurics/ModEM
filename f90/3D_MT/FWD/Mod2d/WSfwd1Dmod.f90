@@ -43,7 +43,8 @@ use wsutils
       DO iz = 2,nzb1
         au1d(jj) = TWO*r1d(iz-1)/dz1(iz-1)
         ad1d(jj) = TWO*r1d(iz)/dz1(iz)
-        ac1d(jj) = DCMPLX(R_ZERO,Omue)*cz1(iz) - au1d(jj) - ad1d(jj)
+        ! the time-derivative term, -ISIGN*i*omega*mu*sigma (e^{ISIGN*i*omega*t})
+        ac1d(jj) = DCMPLX(R_ZERO,-ISIGN*Omue)*cz1(iz) - au1d(jj) - ad1d(jj)
         jj = jj + 1
       ENDDO
 
@@ -109,7 +110,8 @@ use wsutils
         au1d(jj) = TWO/dz1(iz-1)
         ad1d(jj) = TWO/dz1(iz)
         ss       = (s1d(iz)*dz1(iz)+s1d(iz-1)*dz1(iz-1))
-        ac1d(jj) = DCMPLX(R_ZERO,Omue*ss) - au1d(jj) - ad1d(jj)
+        ! the time-derivative term, -ISIGN*i*omega*mu*sigma (e^{ISIGN*i*omega*t})
+        ac1d(jj) = DCMPLX(R_ZERO,-ISIGN*Omue*ss) - au1d(jj) - ad1d(jj)
         jj = jj + 1
       ENDDO
 
