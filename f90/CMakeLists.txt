@@ -177,6 +177,32 @@ if (BUILD_GPU STREQUAL "CUDA")
     target_link_libraries(${MODEM_EXE} PRIVATE CUDA::cublas CUDA::cudart CUDA::cusparse CUDA::nvml)
 elseif (BUILD_GPU STREQUAL "HIP")
     target_link_libraries(${MODEM_EXE} PRIVATE "-lamdhip64 -lhipblas -lhipsparse -lstdc++")
+
+    if (FG)
+        find_path(RCCL_INCLUDE_DIR rccl/rccl.h
+            HINTS
+                $ENV{ROCM_PATH}/include
+                $ENV{ROCM_HOME}/include
+                /opt/rocm/include
+                /opt/rocm/core-10.2/include
+        )
+        find_library(RCCL_LIBRARY rccl
+            HINTS
+                $ENV{ROCM_PATH}/lib
+                $ENV{ROCM_HOME}/lib
+                /opt/rocm/lib
+                /opt/rocm/core-10.2/lib
+        )
+        if (NOT RCCL_INCLUDE_DIR OR NOT RCCL_LIBRARY)
+            message(FATAL_ERROR
+                "FG HIP build requires RCCL: could not find rccl/rccl.h and librccl.\n"
+                "Set RCCL_INCLUDE_DIR and RCCL_LIBRARY, or ROCM_PATH/ROCM_HOME.")
+        endif()
+        message(STATUS "FG RCCL include: ${RCCL_INCLUDE_DIR}")
+        message(STATUS "FG RCCL library: ${RCCL_LIBRARY}")
+        target_include_directories(${MODEM_EXE} PRIVATE ${RCCL_INCLUDE_DIR})
+        target_link_libraries(${MODEM_EXE} PRIVATE ${RCCL_LIBRARY})
+    endif()
 endif()
 
 if (BUILD_HDF5)
