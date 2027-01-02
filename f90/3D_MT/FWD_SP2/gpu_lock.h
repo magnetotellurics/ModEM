@@ -52,21 +52,22 @@ static inline int init_gpu_lock()
     close(fd);
     if (g_lock == MAP_FAILED) { g_lock = nullptr; return 1; }
 
-    // Exactly-once (re-)initialization of std::atomic members.
-    // cnstr: 0=uninit/stale, 2=init-in-progress, 1=ready.
+    // Exactly-once initialization of std::atomic members.
+    // cnstr: 0=uninit, 2=init-in-progress, 1=ready.
     //
-    // Both 0 (fresh shm) and 1 (stale from a previous crash — some
-    // occupied[] may still be DEVICE_IN_USE) trigger CAS to 2. The
-    // winner does placement-new + reset, clearing all stale lock bits.
-    // Losers yield while cnstr == 2. If the initializer crashes, cnstr
-    // may revert to 0; the next iteration retries.
-    //
-    // A cleanly-terminated previous job always calls shm_unlink, so
-    // finding an existing segment implies the last job crashed — it is
-    // safe to reconstruct atomics unconditionally.
+    // Only a fresh segment (cnstr == 0) is initialized. If another rank
+    // already initialized it (cnstr == 1), keep the existing lock state;
+    // resetting occupied[] here would release GPUs held by other ranks.
+    // Stale segments from crashed jobs are removed by the startup cleanup
+    // in Constructor_MPI before any rank calls cf_hookDev.
 
     while (1) {
         int old = __atomic_load_n(&g_lock->cnstr, __ATOMIC_ACQUIRE);
+
+        if (old == 1) {
+            // Already initialized by another rank in this job.
+            break;
+        }
 
         if (old == 2) {
 	        // Another rank is initializing; yield until it finishes.
@@ -78,8 +79,7 @@ static inline int init_gpu_lock()
             continue;
         }
 
-        // old is 0 (fresh) or 1 (stale ready with possibly stuck locks).
-        // Try CAS {0, 1} → 2 to become the (re-)initializer.
+        // old == 0: fresh segment. Try CAS 0 -> 2 to become the initializer.
         if (__atomic_compare_exchange_n(&g_lock->cnstr, &old, 2,
                                          false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
         {

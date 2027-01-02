@@ -79,6 +79,12 @@ Subroutine Constructor_MPI
       ! the real number is determined after the split_MPI_group call
       ! for *master* we also always assume there is no gpu
       size_gpu = 0 
+#if defined(CUDA) || defined(HIP)
+      ! Remove any stale shared-memory GPU lock left by a previous job
+      ! before any rank calls cf_hookDev.
+      call cf_cleanupLock()
+      call MPI_BARRIER(comm_world, ierr)
+#endif
       ! tic-toc
       previous_time = MPI_Wtime()
 End Subroutine Constructor_MPI
