@@ -721,6 +721,9 @@ Contains
                 c1 = Z(2*(i-1)+1)
                 c2 = Z(2*(i-1)+2)
                 if(typeDict(iDT)%tfType .eq. Full_Interstation_TF) then
+                  ! M = BB RR^-1 - I, so the linearisation uses M + I
+                  if (i .eq. 1) c1 = c1 + ONE
+                  if (i .eq. 2) c2 = c2 + ONE
                   Call linComb_sparsevecc(Lrx_rot,c1,Lry_rot,c2,L1)
                 else
                   Call linComb_sparsevecc(Lbx_rot,c1,Lby_rot,c2,L1)
