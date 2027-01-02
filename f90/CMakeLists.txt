@@ -175,6 +175,33 @@ endif()
 if (BUILD_GPU STREQUAL "CUDA")
     find_package(CUDAToolkit REQUIRED COMPONENTS cublas cudart cusparse nvml)
     target_link_libraries(${MODEM_EXE} PRIVATE CUDA::cublas CUDA::cudart CUDA::cusparse CUDA::nvml)
+
+    if (FG)
+        find_path(NCCL_INCLUDE_DIR nccl.h
+            HINTS
+                $ENV{NCCL_HOME}/include
+                $ENV{NCCL_ROOT}/include
+                /usr/local/include
+                /usr/include
+        )
+        find_library(NCCL_LIBRARY nccl
+            HINTS
+                $ENV{NCCL_HOME}/lib
+                $ENV{NCCL_ROOT}/lib
+                /usr/local/lib
+                /usr/lib
+                /usr/lib/x86_64-linux-gnu
+        )
+        if (NOT NCCL_INCLUDE_DIR OR NOT NCCL_LIBRARY)
+            message(FATAL_ERROR
+                "FG CUDA build requires NCCL: could not find nccl.h and libnccl.\n"
+                "Set NCCL_INCLUDE_DIR and NCCL_LIBRARY, or NCCL_HOME/NCCL_ROOT.")
+        endif()
+        message(STATUS "FG NCCL include: ${NCCL_INCLUDE_DIR}")
+        message(STATUS "FG NCCL library: ${NCCL_LIBRARY}")
+        target_include_directories(${MODEM_EXE} PRIVATE ${NCCL_INCLUDE_DIR})
+        target_link_libraries(${MODEM_EXE} PRIVATE ${NCCL_LIBRARY})
+    endif()
 elseif (BUILD_GPU STREQUAL "HIP")
     target_link_libraries(${MODEM_EXE} PRIVATE "-lamdhip64 -lhipblas -lhipsparse -lstdc++")
 

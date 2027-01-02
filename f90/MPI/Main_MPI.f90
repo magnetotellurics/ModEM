@@ -2764,13 +2764,11 @@ Subroutine Worker_job(sigma,d)
                      call MPI_SEND(worker_job_package,Nbytes,             &
     &                   MPI_PACKED, des_index,  FROM_MASTER, comm_local, &
     &                   ierr)
-                     call MPI_RECV(worker_job_package, Nbytes, MPI_PACKED &
-    &                  ,des_index, FROM_WORKER, comm_local, STATUS, ierr)
-                     call Unpack_worker_job_task
                  end do
-                 ! all workers report finished
              end if
 #if defined(FG) && (defined(CUDA) || defined(HIP))
+             ! ncclCommFinalize is collective across the group, so every
+             ! rank must enter it before the leader waits for worker reports.
              if ((size_local .gt. 1) .and. (ncclIsInit .ne. 0)) then
              ! for debug
              ! write(6,*) 'finalizing NCCL communicator... @ ', rank_nccl
@@ -2787,6 +2785,16 @@ Subroutine Worker_job(sigma,d)
                  ncclIsInit = 0 ! set the flag
              endif
 #endif
+             if ((size_local.gt.1).and.(para_method.gt.0).and.          &
+    &            (rank_local.eq.0)) then 
+                 ! collect worker completion reports after NCCL shutdown
+                 do des_index=1, size_local-1
+                     call MPI_RECV(worker_job_package, Nbytes, MPI_PACKED &
+    &                  ,des_index, FROM_WORKER, comm_local, STATUS, ierr)
+                     call Unpack_worker_job_task
+                 end do
+                 ! all workers report finished
+             end if
              worker_job_task%what_to_do='Job Completed'
              worker_job_task%taskid=taskid
              call Pack_worker_job_task

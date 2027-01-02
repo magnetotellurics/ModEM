@@ -399,7 +399,7 @@ Contains
            elseif (trim(solver_name) .eq. 'BICG') then
              write(*,*) 'I am using BICG with initial relative error ', &
     &                KSSiter%rerr(1)
-             Call BiCG(b, ei, KSSiter, device_id)
+             Call cuBiCG(b, ei, KSSiter, device_id)
            else
              write(1,*) 'ERROR: Unknown Forward Solver Method: ', &
     &                trim(solver_name)
@@ -595,6 +595,11 @@ Contains
 !----------------------------------------------------------------------
      ! LOCAL VARIABLES
      logical                                        :: converged,trans
+#if defined(CUDA) || defined(HIP)
+     logical                                        :: use_gpu_group
+     integer, allocatable, dimension(:)             :: devs
+     integer                                        :: idev, jdev, tmpdev
+#endif
      integer                                        :: iter, fid
      integer                                        :: Ne,Nei,Neb
      integer                                        :: Nn,Nni,Nnb,i
@@ -1085,15 +1090,78 @@ Contains
      if (output_level > 3) then
          write (*,'(a12,a30)') node_info,'finished transmitting data...'
      endif
+#if defined(CUDA) || defined(HIP)
+     !-------------------------------------------------------------------------
+     ! Leader-based group GPU reservation for the fine-grained solver.
+     ! The leader gathers the group's device ids, acquires all required GPUs
+     ! in ascending order, and releases them only after all group ranks finish.
+     !-------------------------------------------------------------------------
+     allocate(devs(size_local))
+     call MPI_ALLGATHER(device_id, 1, MPI_INTEGER, devs, 1, MPI_INTEGER, &
+    &     comm_local, ierr)
+     use_gpu_group = .false.
+     if (rank_local .eq. 0) then
+         ! every rank in the group must have a valid GPU
+         use_gpu_group = .true.
+         do idev = 1, size_local
+             if (devs(idev) .lt. 0) then
+                 use_gpu_group = .false.
+                 exit
+             endif
+         enddo
+         ! sort the device ids in ascending order (simple insertion sort)
+         if (use_gpu_group) then
+             do idev = 2, size_local
+                 tmpdev = devs(idev)
+                 jdev = idev - 1
+                 do while ((jdev .ge. 1) .and. (devs(jdev) .gt. tmpdev))
+                     devs(jdev+1) = devs(jdev)
+                     jdev = jdev - 1
+                 enddo
+                 devs(jdev+1) = tmpdev
+             enddo
+             ! reject duplicate device ids (e.g. group size > available GPUs)
+             do idev = 2, size_local
+                 if (devs(idev) .eq. devs(idev-1)) then
+                     use_gpu_group = .false.
+                     exit
+                 endif
+             enddo
+         endif
+         ! acquire all GPUs in ascending order to avoid circular wait
+         if (use_gpu_group) then
+             do idev = 1, size_local
+                 ierr = cf_hookDev(devs(idev))
+                 if (ierr .ne. 0) then
+                     do jdev = 1, idev-1
+                         call cf_releaseDev(devs(jdev))
+                     enddo
+                     use_gpu_group = .false.
+                     exit
+                 endif
+             enddo
+         endif
+         ! restore the leader's own device context after acquiring the group
+         if (use_gpu_group) then
+             ierr = cudaSetDevice(device_id)
+         endif
+     endif
+     call MPI_BCAST(use_gpu_group, 1, MPI_LOGICAL, 0, comm_local, ierr)
+     if (use_gpu_group) then
+         ierr = cudaSetDevice(device_id)
+     endif
+     if ((output_level > 3) .and. (rank_local .eq. 0)) then
+         write(6,'(a12,a36,l2)') node_info, &
+    &        'FG group GPU reservation enabled: ', use_gpu_group
+     endif
+#endif
 !------------------------------------------------------------------------------
 !     iteration starts
 !------------------------------------------------------------------------------
      loop: do while ((.not.converged).and.(.not.failed))
          ! fine-grained parallel version 
 #if defined(CUDA) || defined(HIP)
-         if ((device_id.ge.0) .and. (size_local .gt. 1)) then
-             ! before start, need to tell if the device is available
-             ierr = cf_hookDev(device_id)
+         if (use_gpu_group) then
              if (trim(solver_name) .ne. 'BICG') then
                  write(6,*) '[WARNING] the GPU ', solver_name, &
     &                    'algorithm is not yet implemented'
@@ -1104,7 +1172,7 @@ Contains
              call reset_time(timer)
              call BiCG(blocal,xlocal,KSSiter,comm_local,device_id)
          else
-             write(6,*) '[WARNING] could not find enough/valid CUDA or HIP GPUs '
+             write(6,*) '[WARNING] FG group GPU reservation unavailable '
              write(6,*) '[WARNING] fall back to CPU FG '
              call reset_time(timer)
              call BiCG(blocal,xlocal,KSSiter,comm_local)
@@ -1204,15 +1272,17 @@ Contains
          end if
      end if
 
-    ! Release GPU lock so other processes can hook on
+    ! Wait for all group ranks to finish before the leader releases the GPUs.
     ! NOTE: do NOT call cf_cleanupLock() here — similar to FWDsolve3D.
-#if defined(CUDA) || defined(HIP)
-    if (device_id >= 0 .and. size_local > 1) then
-        call cf_releaseDev(device_id)
-    end if
-#endif
-
      call MPI_BARRIER(comm_local,ierr)
+#if defined(CUDA) || defined(HIP)
+     if (use_gpu_group .and. (rank_local .eq. 0)) then
+         do idev = 1, size_local
+             call cf_releaseDev(devs(idev))
+         enddo
+     endif
+     deallocate(devs)
+#endif
      if (rank_local .eq. 0) then ! Leader 
          ! deallocate local temporary arrays
          deallocate(b)
