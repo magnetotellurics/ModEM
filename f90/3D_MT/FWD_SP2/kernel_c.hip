@@ -5,7 +5,7 @@
 #include <complex.h>
 #include "hip/hip_runtime.h"
 #if defined(FG)
-#include "hip/rccl.h"
+#include <nccl.h>
 #endif
 
 
@@ -345,51 +345,51 @@ extern "C" void kernelc_update_xc(const double *ph_d, const double *sh_d,
 }
 
 #if defined(FG) 
-// This function is copied from rccl
-static __inline__ int rcclTypeSize(rcclDataType_t type) {
+// This function is copied from nccl
+static __inline__ int ncclTypeSize(ncclDataType_t type) {
   switch (type) {
-    case rcclInt8:
-    case rcclUint8:
+    case ncclInt8:
+    case ncclUint8:
       return 1;
-    case rcclFloat16:
+    case ncclFloat16:
       return 2;
-    case rcclInt32:
-    case rcclUint32:
-    case rcclFloat32:
+    case ncclInt32:
+    case ncclUint32:
+    case ncclFloat32:
       return 4;
-    case rcclInt64:
-    case rcclUint64:
-    case rcclFloat64:
+    case ncclInt64:
+    case ncclUint64:
+    case ncclFloat64:
       return 8;
     default:
       return -1;
   }
 }
-// a homebrew allgatherv method by stitching the basic rccl apis togather  
-extern "C" rcclResult_t rcclAllGatherV0(void *sendbuff, size_t sendcount,
-	rcclDataType_t senddatatype, void *recvbuff,
+// a homebrew allgatherv method by stitching the basic nccl apis togather
+extern "C" ncclResult_t ncclAllGatherV0(void *sendbuff, size_t sendcount,
+	ncclDataType_t senddatatype, void *recvbuff,
 	size_t recvcounts[], size_t recvdispls[], 
-	int root, int n, rcclComm_t comm, hipStream_t stream)
+	int root, int n, ncclComm_t comm, hipStream_t stream)
 {
-    int rank_rccl;
-    int size_rccl;
+    int rank_nccl;
+    int size_nccl;
     hipError_t hipErr;
-    rcclResult_t Err;
-    // need to check the rccl interface here
-    rcclCommUserRank(comm, &rank_rccl);
-    rcclCommCount(comm, &size_rccl);
+    ncclResult_t Err;
+    // need to check the nccl interface here
+    ncclCommUserRank(comm, &rank_nccl);
+    ncclCommCount(comm, &size_nccl);
     // for debug
-    // printf("#C rank = %i, size = %i \n", rank_rccl, size_rccl);
+    // printf("#C rank = %i, size = %i \n", rank_nccl, size_nccl);
     // for debug
-    // printf("#C rank = %i, sizes = %ld \n", rank_rccl, recvcounts[rank_rccl]);
+    // printf("#C rank = %i, sizes = %ld \n", rank_nccl, recvcounts[rank_nccl]);
     // for debug
-    // printf("#C rank = %i, displs = %ld \n",rank_rccl, recvdispls[rank_rccl]);
+    // printf("#C rank = %i, displs = %ld \n",rank_nccl, recvdispls[rank_nccl]);
     // firstly gather to root
     // send to root (if you are not)
-    if(rank_rccl!=root) {
+    if(rank_nccl!=root) {
 	// non-root send the data
-        // printf("#C sending data to %i @ %i\n", 0, rank_rccl);
-        Err = rcclSend(sendbuff, sendcount, senddatatype,
+        // printf("#C sending data to %i @ %i\n", 0, rank_nccl);
+        Err = ncclSend(sendbuff, sendcount, senddatatype,
         	root, comm, stream);
         if(Err){
             return Err;
@@ -397,18 +397,18 @@ extern "C" rcclResult_t rcclAllGatherV0(void *sendbuff, size_t sendcount,
     }
     else {
         // root firstly copy sendbuff to recvbuff 
-        size_t self_displ = recvdispls[rank_rccl];
+        size_t self_displ = recvdispls[rank_nccl];
         hipErr = hipMemcpyAsync(static_cast<std::byte*>(recvbuff) + 
-	    rcclTypeSize(senddatatype) * self_displ,
-            sendbuff, sendcount * rcclTypeSize(senddatatype),
+	    ncclTypeSize(senddatatype) * self_displ,
+            sendbuff, sendcount * ncclTypeSize(senddatatype),
             hipMemcpyDeviceToDevice, stream);
-	if (hipErr != hipSuccess) return rcclSystemError;
+	if (hipErr != hipSuccess) return ncclSystemError;
 	// then recieve the data from other processes
-        for(int i=0;i<size_rccl;++i){
+        for(int i=0;i<size_nccl;++i){
             if(i == root) continue; //skip the root
-            // printf("#C waiting for data from %i @ %i\n", i, rank_rccl);
-            Err=rcclRecv(static_cast<std::byte*>(recvbuff)+
-	        rcclTypeSize(senddatatype)*recvdispls[i],
+            // printf("#C waiting for data from %i @ %i\n", i, rank_nccl);
+            Err=ncclRecv(static_cast<std::byte*>(recvbuff)+
+	        ncclTypeSize(senddatatype)*recvdispls[i],
                 recvcounts[i], senddatatype, i, comm, stream);
             if(Err){
         	 return Err;
@@ -417,46 +417,46 @@ extern "C" rcclResult_t rcclAllGatherV0(void *sendbuff, size_t sendcount,
     }
     // now broadcast to all
     size_t total = 0;
-    for (int i = 0; i < size_rccl; i++){
+    for (int i = 0; i < size_nccl; i++){
         total += recvcounts[i];
     }
     // for debug
     // now broadcast the full vector
-    // printf("#C now broadcasting @ %i\n", rank_rccl);
-    Err=rcclBcast(recvbuff, total, senddatatype, 0, comm, stream);
+    // printf("#C now broadcasting @ %i\n", rank_nccl);
+    Err=ncclBcast(recvbuff, total, senddatatype, 0, comm, stream);
     if(Err){
         return Err;
     }
-    return rcclSuccess;
+    return ncclSuccess;
 }
 #
-// a homebrew allgatherv method by stitching the basic rccl apis togather  
-extern "C" rcclResult_t rcclAllGatherV(void *sendbuff, size_t sendcount,
-	rcclDataType_t senddatatype, void *recvbuff,
+// a homebrew allgatherv method by stitching the basic nccl apis togather
+extern "C" ncclResult_t ncclAllGatherV(void *sendbuff, size_t sendcount,
+	ncclDataType_t senddatatype, void *recvbuff,
         size_t recvcounts[], size_t recvdispls[],
-        int root, int n, rcclComm_t comm, hipStream_t stream)
+        int root, int n, ncclComm_t comm, hipStream_t stream)
 {
-    int rank_rccl;
-    int size_rccl;
+    int rank_nccl;
+    int size_nccl;
     hipError_t hipErr;
-    rcclResult_t Err;
+    ncclResult_t Err;
 
     // Get the rank and size of the communicator
-    Err = rcclCommUserRank(comm, &rank_rccl);
-    if (Err != rcclSuccess) return Err;
-    Err = rcclCommCount(comm, &size_rccl);
-    if (Err != rcclSuccess) return Err;
+    Err = ncclCommUserRank(comm, &rank_nccl);
+    if (Err != ncclSuccess) return Err;
+    Err = ncclCommCount(comm, &size_nccl);
+    if (Err != ncclSuccess) return Err;
 
     // for debug
-    // printf("#C rank = %i, size = %i \n", rank_rccl, size_rccl);
+    // printf("#C rank = %i, size = %i \n", rank_nccl, size_nccl);
     // for debug
-    // printf("#C rank = %i, sizes = %ld \n", rank_rccl, recvcounts[rank_rccl]);
+    // printf("#C rank = %i, sizes = %ld \n", rank_nccl, recvcounts[rank_nccl]);
     // for debug
-    // printf("#C rank = %i, displs = %ld \n",rank_rccl, recvdispls[rank_rccl]);
+    // printf("#C rank = %i, displs = %ld \n",rank_nccl, recvdispls[rank_nccl]);
 
     // firstly everyone copies the local sendbuff to recvbuff
-    size_t size_byte  = sendcount * rcclTypeSize(senddatatype);
-    size_t displ_byte = recvdispls[rank_rccl] * rcclTypeSize(senddatatype);
+    size_t size_byte  = sendcount * ncclTypeSize(senddatatype);
+    size_t displ_byte = recvdispls[rank_nccl] * ncclTypeSize(senddatatype);
     // printf("Base: %p, Offset: %zu bytes, Final: %p\n", recvbuff, displ_byte, 
     // 	    static_cast<void*>(static_cast<std::byte*>(recvbuff) + displ_byte));
     hipErr = hipMemcpyAsync(static_cast<std::byte*>(recvbuff) + displ_byte,
@@ -464,53 +464,53 @@ extern "C" rcclResult_t rcclAllGatherV(void *sendbuff, size_t sendcount,
     if (hipErr != hipSuccess) { 
         printf("Failed to copy the device Mem: %s\n",  
            hipGetErrorString(hipErr));
-        return rcclSystemError;
+        return ncclSystemError;
     }
 
     // Perform the allgather operation using a ring communication pattern
     // find the right and left neighbour
-    int left = (rank_rccl - 1 + size_rccl) % size_rccl;
-    int right = (rank_rccl + 1) % size_rccl;
+    int left = (rank_nccl - 1 + size_nccl) % size_nccl;
+    int right = (rank_nccl + 1) % size_nccl;
 
     // we perform an in-place send and recv to avoid frequent alloc/dealloc
     // operations
     // For each rank, we'll send and receive data
     // except the local one (as we already have that) 
-    for (int i = 1; i < size_rccl; ++i) {
+    for (int i = 1; i < size_nccl; ++i) {
         // Synchronize the gather operation
-        Err = rcclGroupStart();
-        if (Err != rcclSuccess) return Err;
-	int crnt = (rank_rccl  - i + 1 + size_rccl) % size_rccl;
+        Err = ncclGroupStart();
+        if (Err != ncclSuccess) return Err;
+	int crnt = (rank_nccl  - i + 1 + size_nccl) % size_nccl;
         // always Send data to the right neighbor, use the size 
 	// and displs from the last iteration
-        Err = rcclSend(static_cast<std::byte*>(recvbuff) + displ_byte,
+        Err = ncclSend(static_cast<std::byte*>(recvbuff) + displ_byte,
                       recvcounts[crnt], senddatatype, right, comm, stream);
         if (Err) {
             return Err;
         }
-        // printf("Send to right:  %i, from Rank: %i\n", right, rank_rccl);
+        // printf("Send to right:  %i, from Rank: %i\n", right, rank_nccl);
         // printf("Send: %p, Offset: %zu bytes, Final: %p\n",
         //	recvbuff, displ_byte,  
         //	static_cast<void*>(static_cast<std::byte*>(recvbuff) + displ_byte));
 	// size and displs to receive from the rank to the left
-	int next = (rank_rccl  - i + size_rccl) % size_rccl;
-	displ_byte = recvdispls[next] * rcclTypeSize(senddatatype);
+	int next = (rank_nccl  - i + size_nccl) % size_nccl;
+	displ_byte = recvdispls[next] * ncclTypeSize(senddatatype);
         // always Receive data from the left neighbor
-        Err = rcclRecv(static_cast<std::byte*>(recvbuff) + displ_byte,
+        Err = ncclRecv(static_cast<std::byte*>(recvbuff) + displ_byte,
                       recvcounts[next], senddatatype, left, comm, stream);
         if (Err) {
             return Err;
         }
-        // printf("Recv from left:  %i, to Rank: %i\n", left, rank_rccl);
+        // printf("Recv from left:  %i, to Rank: %i\n", left, rank_nccl);
         // printf("Recv: %p, Offset: %zu bytes, Final: %p\n",
 	// 	recvbuff, displ_byte, 
 	//	static_cast<void*>(static_cast<std::byte*>(recvbuff) + displ_byte));
         // Synchronize the gather operation
-        Err = rcclGroupEnd();
-        if (Err != rcclSuccess) return Err;
+        Err = ncclGroupEnd();
+        if (Err != ncclSuccess) return Err;
     }
 
-    return rcclSuccess;
+    return ncclSuccess;
 }
 #endif
 

@@ -345,7 +345,7 @@ module hipFortMap
 #ifdef FG
    ! ncclGetErrorString
    character(c_char) function ncclGetErrorString(ierr) &
-    &              bind (C, name="rcclGetErrorString" )
+    &              bind (C, name="ncclGetErrorString" )
      ! getting error string
      use iso_c_binding
      implicit none
@@ -354,7 +354,7 @@ module hipFortMap
 
    ! ncclGetUniqueId
    integer (c_int) function ncclGetUniqueId(uid) &
-    &              bind (C, name="rcclGetUniqueId" )
+    &              bind (C, name="ncclGetUniqueId" )
      ! get the unique id for a device
      use iso_c_binding
      import ncclUniqueId
@@ -364,7 +364,7 @@ module hipFortMap
 
    ! ncclCommInitRank
    integer (c_int) function ncclCommInitRank(comm, nDevice, uid, rank) &
-    &              bind (C, name="rcclCommInitRank" )
+    &              bind (C, name="ncclCommInitRank" )
      ! initialize the Communicator for a certain rank
      use iso_c_binding
      import ncclUniqueId
@@ -379,7 +379,7 @@ module hipFortMap
    
    ! ncclCommInitAll
    integer (c_int) function ncclCommInitAll(comm, nDevice, devs) &
-    &              bind (C, name="rcclCommInitAll" )
+    &              bind (C, name="ncclCommInitAll" )
      ! initialize the Communicator for all devices
      use iso_c_binding
      import ncclComm
@@ -391,7 +391,7 @@ module hipFortMap
 
    ! ncclCommUserRank
    integer (c_int) function ncclCommUserRank(comm, rank) &
-    &              bind (C, name="rcclCommUserRank" )
+    &              bind (C, name="ncclCommUserRank" )
      ! initialize the Communicator for a certain rank
      use iso_c_binding
      import ncclComm
@@ -402,7 +402,7 @@ module hipFortMap
 
    ! ncclCommCount
    integer (c_int) function ncclCommCount(comm, count) &
-    &              bind (C, name="rcclCommCount" )
+    &              bind (C, name="ncclCommCount" )
      ! initialize the Communicator for a certain rank
      use iso_c_binding
      import ncclComm
@@ -412,7 +412,7 @@ module hipFortMap
    end function ncclCommCount
 
    integer(c_int) function ncclSend(sendbuff, count, datatype, &
-    &              peer, comm, stream)  bind (C, name="rcclSend" )
+    &              peer, comm, stream)  bind (C, name="ncclSend" )
      use iso_c_binding
      import ncclComm
      implicit none
@@ -426,7 +426,7 @@ module hipFortMap
    
    ! ncclRecv
    integer(c_int) function ncclRecv(recvbuff, count, datatype, &
-    &              peer, comm, stream)  bind (C, name="rcclRecv" )
+    &              peer, comm, stream)  bind (C, name="ncclRecv" )
      use iso_c_binding
      import ncclComm
      implicit none
@@ -441,7 +441,7 @@ module hipFortMap
 
    ! ncclAllReduce
    integer(c_int) function ncclAllReduce(sendbuff, recvbuff, count, datatype, &
-    &              comm, stream)  bind (C, name="rcclAllReduce" )
+    &              comm, stream)  bind (C, name="ncclAllReduce" )
      use iso_c_binding
      import ncclComm
      implicit none
@@ -455,7 +455,7 @@ module hipFortMap
 
    ! ncclAllGather
    integer(c_int) function ncclAllGather(sendbuff, recvbuff, count, datatype, &
-    &              comm, stream)  bind (C, name="rcclAllGather" )
+    &              comm, stream)  bind (C, name="ncclAllGather" )
      use iso_c_binding
      import ncclComm
      implicit none
@@ -470,7 +470,7 @@ module hipFortMap
    ! ncclAllGatherV
    integer(c_int) function ncclAllGatherV(sendbuff, sendcount, datatype, &
     &              recvbuff, recvcounts, displs, root, n, comm, stream)  &
-    &              bind (C, name="rcclAllGatherV" )
+    &              bind (C, name="ncclAllGatherV" )
      use iso_c_binding
      import ncclComm
      implicit none
@@ -485,7 +485,7 @@ module hipFortMap
 
    ! ncclCommFinalize
    integer (c_int) function ncclCommFinalize(comm) &
-    &              bind (C, name="rcclCommFinalize" )
+    &              bind (C, name="ncclCommFinalize" )
      ! destroy the Communicator
      use iso_c_binding
      import ncclComm
@@ -496,7 +496,7 @@ module hipFortMap
 
    ! ncclCommDestroy
    integer (c_int) function ncclCommDestroy(comm) &
-    &              bind (C, name="rcclCommDestroy" )
+    &              bind (C, name="ncclCommDestroy" )
      ! destroy the Communicator
      use iso_c_binding
      import ncclComm
